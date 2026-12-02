@@ -1,0 +1,238 @@
+// Enrolment call-desk: pulls registration rows from a Google Sheet,
+// stores them as "leads" in MongoDB, and lets the coordinator log calls.
+//
+// Sheet access (pick one):
+//   GOOGLE_SERVICE_ACCOUNT_JSON + SHEET_ID  (private sheet shared with the service account; recommended)
+//   SHEET_CSV_URL                           (File > Share > Publish to web > CSV link)
+// Optional:
+//   SHEET_RANGE          e.g. "Form Responses 1"  (default: first tab)
+//   SHEET_KEY_COLUMNS    columns that uniquely identify a row (default: Timestamp + phone column)
+//   SHEET_NAME_COLUMN / SHEET_PHONE_COLUMN   override auto-detected columns
+//   SHEET_POLL_SECONDS   default 60
+//   COORDINATOR_PIN      if set, the call desk asks for this PIN
+
+const crypto = require('crypto');
+const { google } = require('googleapis');
+
+const STATUSES = ['new', 'no_answer', 'call_back', 'enrolled', 'not_interested'];
+
+function sha(s) {
+  return crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
+}
+
+// Minimal RFC-4180 CSV parser (handles quotes, commas and newlines in fields).
+function parseCsv(text) {
+  const rows = [];
+  let row = [], field = '', i = 0, q = false;
+  while (i < text.length) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else q = false;
+      } else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (c !== '\r') field += c;
+    i++;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+async function fetchSheetRows() {
+  const { SHEET_CSV_URL, SHEET_ID, GOOGLE_SERVICE_ACCOUNT_JSON, SHEET_RANGE } = process.env;
+  if (SHEET_ID && GOOGLE_SERVICE_ACCOUNT_JSON) {
+    const auth = new google.auth.GoogleAuth({
+      credentials: JSON.parse(GOOGLE_SERVICE_ACCOUNT_JSON),
+      scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly']
+    });
+    const sheets = google.sheets({ version: 'v4', auth });
+    let range = SHEET_RANGE;
+    if (!range) {
+      const meta = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties.title' });
+      range = meta.data.sheets[0].properties.title;
+    }
+    const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range });
+    return res.data.values || [];
+  }
+  if (SHEET_CSV_URL) {
+    const res = await fetch(SHEET_CSV_URL, { redirect: 'follow' });
+    if (!res.ok) throw new Error('CSV fetch failed: HTTP ' + res.status);
+    return parseCsv(await res.text());
+  }
+  return null; // not configured
+}
+
+function findColumn(headers, override, patterns) {
+  if (override) {
+    const hit = headers.find(h => h.toLowerCase() === override.toLowerCase());
+    if (hit) return hit;
+  }
+  for (const p of patterns) {
+    const hit = headers.find(h => p.test(h));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function detectColumns(headers) {
+  return {
+    name: findColumn(headers, process.env.SHEET_NAME_COLUMN, [
+      /student.*name/i, /child.*name/i, /^name$/i, /full\s*name/i, /name/i
+    ]),
+    parent: findColumn(headers, null, [/parent.*name/i, /guardian.*name/i, /parent/i, /guardian/i]),
+    phone: findColumn(headers, process.env.SHEET_PHONE_COLUMN, [
+      /whats\s*app/i, /mobile/i, /phone/i, /contact/i, /tel/i
+    ]),
+    timestamp: findColumn(headers, null, [/^timestamp$/i, /submitted/i, /date/i])
+  };
+}
+
+function rowKey(obj, headers, cols) {
+  const keyCols = process.env.SHEET_KEY_COLUMNS
+    ? process.env.SHEET_KEY_COLUMNS.split(',').map(s => s.trim()).filter(Boolean)
+    : [cols.timestamp, cols.phone].filter(Boolean);
+  const vals = keyCols.length ? keyCols.map(c => obj[c] || '') : headers.map(h => obj[h] || '');
+  return sha(vals.join('|').trim().toLowerCase());
+}
+
+module.exports = function mountEnrolments(app, getDb) {
+  const state = { lastSyncAt: null, lastError: null, configured: false, columns: null, headers: [] };
+  let syncing = null;
+
+  async function sync() {
+    if (syncing) return syncing;
+    syncing = (async () => {
+      const db = getDb();
+      if (!db) return;
+      try {
+        const rows = await fetchSheetRows();
+        if (!rows) { state.configured = false; return; }
+        state.configured = true;
+        if (!rows.length) { state.lastSyncAt = new Date(); state.lastError = null; return; }
+        const headers = rows[0].map((h, i) => (h || '').trim() || `Column ${i + 1}`);
+        const cols = detectColumns(headers);
+        state.columns = cols; state.headers = headers;
+        const leads = db.collection('leads');
+        const now = new Date();
+        let added = 0;
+        for (let r = 1; r < rows.length; r++) {
+          const raw = rows[r];
+          if (!raw || raw.every(v => !String(v || '').trim())) continue;
+          const data = {};
+          headers.forEach((h, i) => { data[h] = (raw[i] || '').toString().trim(); });
+          const key = rowKey(data, headers, cols);
+          const res = await leads.updateOne(
+            { key },
+            {
+              $set: {
+                data,
+                sheetRow: r + 1,
+                name: (cols.name && data[cols.name]) || '',
+                parent: (cols.parent && data[cols.parent]) || '',
+                phone: (cols.phone && data[cols.phone]) || '',
+                submittedAt: (cols.timestamp && data[cols.timestamp]) || ''
+              },
+              $setOnInsert: {
+                id: key, key, status: 'new', notes: '', callLog: [],
+                firstSeenAt: now, updatedAt: now
+              }
+            },
+            { upsert: true }
+          );
+          if (res.upsertedCount) added++;
+        }
+        state.lastSyncAt = new Date();
+        state.lastError = null;
+        if (added) console.log(`[enrolments] ${added} new registration(s) from sheet`);
+      } catch (e) {
+        state.lastError = e.message;
+        console.error('[enrolments] sync failed:', e.message);
+      }
+    })().finally(() => { syncing = null; });
+    return syncing;
+  }
+
+  // Optional PIN gate for everything below.
+  function requirePin(req, res, next) {
+    const pin = process.env.COORDINATOR_PIN;
+    if (!pin || req.get('x-coordinator-pin') === pin) return next();
+    res.status(401).json({ error: 'pin_required' });
+  }
+
+  const strip = ({ _id, key, ...rest }) => rest;
+
+  app.get('/api/leads/status', requirePin, (req, res) => {
+    res.json({ ...state, statuses: STATUSES, pinRequired: !!process.env.COORDINATOR_PIN });
+  });
+
+  app.get('/api/leads', requirePin, async (req, res) => {
+    try {
+      const items = await getDb().collection('leads').find({}).sort({ firstSeenAt: -1, sheetRow: -1 }).toArray();
+      res.json({ items: items.map(strip), lastSyncAt: state.lastSyncAt, lastError: state.lastError, configured: state.configured });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'load_failed' });
+    }
+  });
+
+  app.post('/api/leads/sync', requirePin, async (req, res) => {
+    await sync();
+    res.json({ ok: !state.lastError, lastSyncAt: state.lastSyncAt, lastError: state.lastError, configured: state.configured });
+  });
+
+  // Log a call / change status / edit notes.
+  app.post('/api/leads/:id/call', requirePin, async (req, res) => {
+    try {
+      const { status, note, by } = req.body || {};
+      if (status && !STATUSES.includes(status)) return res.status(400).json({ error: 'bad_status' });
+      const now = new Date();
+      const update = { $set: { updatedAt: now } };
+      if (status) update.$set.status = status;
+      if (status === 'enrolled') update.$set.enrolledAt = now;
+      if (typeof req.body.notes === 'string') update.$set.notes = req.body.notes;
+      if (status || note) {
+        update.$push = { callLog: { at: now, status: status || null, note: note || '', by: by || '' } };
+        update.$set.lastCalledAt = now;
+      }
+      const leads = getDb().collection('leads');
+      const r = await leads.updateOne({ id: req.params.id }, update);
+      if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
+      res.json(strip(await leads.findOne({ id: req.params.id })));
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'save_failed' });
+    }
+  });
+
+  // CSV export of every lead with its call outcome.
+  app.get('/api/leads/export.csv', async (req, res) => {
+    const pin = process.env.COORDINATOR_PIN;
+    if (pin && req.query.pin !== pin) return res.status(401).send('PIN required');
+    const items = await getDb().collection('leads').find({}).sort({ sheetRow: 1 }).toArray();
+    const headers = state.headers.length ? state.headers : [...new Set(items.flatMap(i => Object.keys(i.data || {})))];
+    const cols = [...headers, 'Call status', 'Notes', 'Last called', 'Calls made'];
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [cols.map(esc).join(',')].concat(items.map(i => [
+      ...headers.map(h => (i.data || {})[h]),
+      i.status, i.notes, i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', (i.callLog || []).length
+    ].map(esc).join(',')));
+    res.set('Content-Type', 'text/csv');
+    res.set('Content-Disposition', 'attachment; filename="enrolment-calls.csv"');
+    res.send(lines.join('\n'));
+  });
+
+  return {
+    start() {
+      const secs = Math.max(15, parseInt(process.env.SHEET_POLL_SECONDS || '60', 10));
+      getDb().collection('leads').createIndex({ key: 1 }, { unique: true }).catch(() => {});
+      sync();
+      setInterval(sync, secs * 1000);
+      console.log(`[enrolments] polling sheet every ${secs}s`);
+    }
+  };
+};
+
+module.exports.parseCsv = parseCsv;
+module.exports.detectColumns = detectColumns;

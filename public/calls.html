@@ -73,6 +73,9 @@
   .fields dt{color:var(--ink-soft)} .fields dd{margin:0;word-break:break-word}
   .outcome{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
   .outcome button.sel{outline:2px solid var(--ink)}
+  .whoami{font-size:13px;color:var(--ink-soft);display:inline-flex;align-items:center;gap:6px}
+  .whoami b{color:var(--ink)}
+  .lastcall{font-size:12px;color:var(--ink-soft);margin-top:3px}
   .subj-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:6px}
   .subj-head a{font-weight:400;color:var(--ink-soft);font-size:12px;cursor:pointer}
   .subjects{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -114,7 +117,9 @@
     </div>
     <div class="actions">
       <a class="btn" href="/app">← Dashboard</a>
-      <input id="callerName" placeholder="Your name" style="width:120px" title="Saved with each call you log">
+      <span id="whoami" class="whoami" style="display:none"></span>
+      <button id="logoutBtn" style="display:none" onclick="logout()">Log out</button>
+      <input id="callerName" placeholder="Your name" style="width:120px;display:none" title="Saved with each call you log">
       <button id="notifBtn" onclick="enableNotifications()">🔔 Alerts</button>
       <button onclick="syncNow()" id="syncBtn">↻ Sync</button>
       <a class="btn" id="exportLink" href="#">⬇ CSV</a>
@@ -291,6 +296,7 @@ function card(l){
       <div class="who">
         <div class="name">${esc(l.name||l.parent||'(no name)')}${isUnseen?'<span class="unseen">NEW</span>':''}</div>
         <div class="meta">${sub}</div>
+        ${l.lastCalledAt?`<div class="lastcall">Last call: ${fmt(l.lastCalledAt)}${l.lastCalledBy?' by <b>'+esc(l.lastCalledBy)+'</b>':''}</div>`:''}
         ${(l.subjects||[]).length?`<div class="tags">${l.subjects.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
       </div>
       <span class="pill p-${l.status}">${st.short}</span>
@@ -301,7 +307,7 @@ function card(l){
     </div>
     <div class="body">
       <dl class="fields">${fields}</dl>
-      <div class="subj-head"><span>Subjects needed</span>${isAdmin?`<a onclick="editSubjectList()">Edit subject list</a>`:''}</div>
+      <div class="subj-head"><span>Subjects needed${l.subjectsBy&&(l.subjects||[]).length?` <span style="font-weight:400;color:var(--ink-soft)">· set by ${esc(l.subjectsBy)}</span>`:''}</span>${isAdmin?`<a onclick="editSubjectList()">Edit subject list</a>`:''}</div>
       <div class="subjects">
         ${subjectChoices(l).map(t=>`<button aria-pressed="${(l.subjects||[]).includes(t)}" onclick="toggleSubject('${l.id}', this.dataset.s)" data-s="${esc(t)}">${esc(t)}</button>`).join('')}
         <span class="add"><input id="other-${l.id}" placeholder="Other subject" onkeydown="if(event.key==='Enter')addOther('${l.id}')"><button onclick="addOther('${l.id}')">+ Add</button></span>
@@ -330,7 +336,7 @@ async function saveSubjects(id, subjects){
   leads = leads.map(l=>l.id===id?{...l, subjects}:l);   // update screen straight away
   render();
   try{
-    const updated = await api(`/api/leads/${id}/subjects`, { method:'POST', body: JSON.stringify({ subjects }) });
+    const updated = await api(`/api/leads/${id}/subjects`, { method:'POST', body: JSON.stringify({ subjects, by: store.get('caller','') }) });
     leads = leads.map(l=>l.id===id?updated:l);
   }catch(e){
     if(e.message==='pin') return;
@@ -431,9 +437,20 @@ $('exportLink').addEventListener('click', e=>{ e.preventDefault(); location.href
 updateNotifBtn();
 // Pre-fill the caller name from the logged-in account, when there is one.
  fetch('/api/me').then(r=>r.ok?r.json():null).then(me=>{
-  if(me){ isAdmin = me.role==='admin'; render(); }
-  if(me && !$('callerName').value){ $('callerName').value = me.name || me.username || ''; store.set('caller', $('callerName').value); }
-}).catch(()=>{});
+  if(me){
+    isAdmin = me.role==='admin';
+    $('whoami').innerHTML = `👤 <b>${esc(me.name || me.username)}</b>${isAdmin?' (admin)':''}`;
+    $('whoami').style.display = ''; $('logoutBtn').style.display = '';
+    render();
+  } else {
+    $('callerName').style.display = '';   // app without logins: let people type their name
+  }
+}).catch(()=>{ $('callerName').style.display = ''; });
+
+async function logout(){
+  try{ await fetch('/api/logout', { method:'POST' }); }catch{}
+  location.href = '/login';
+}
 loadSubjectList();
 load();
 setInterval(load, POLL_MS);

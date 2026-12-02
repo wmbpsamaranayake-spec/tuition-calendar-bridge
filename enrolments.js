@@ -7,7 +7,7 @@
 // Optional:
 //   SHEET_RANGE          e.g. "Form Responses 1"  (default: first tab)
 //   SHEET_KEY_COLUMNS    columns that uniquely identify a row (default: Timestamp + phone column)
-//   SHEET_NAME_COLUMN / SHEET_PHONE_COLUMN   override auto-detected columns
+//   SHEET_NAME_COLUMN / SHEET_PHONE_COLUMN / SHEET_LANGUAGE_COLUMN   override auto-detected columns
 //   SHEET_POLL_SECONDS   default 60
 //   COORDINATOR_PIN      if set, the call desk asks for this PIN
 
@@ -101,7 +101,11 @@ function detectColumns(headers) {
     phone: findColumn(headers, process.env.SHEET_PHONE_COLUMN, [
       /whats\s*app/i, /mobile/i, /phone/i, /contact/i, /tel/i
     ]),
-    timestamp: findColumn(headers, null, [/^timestamp$/i, /submitted/i, /date/i])
+    timestamp: findColumn(headers, null, [/^timestamp$/i, /submitted/i, /date/i]),
+    // Language the parent wants updates in (e.g. "Preferred language for updates").
+    language: findColumn(headers, process.env.SHEET_LANGUAGE_COLUMN, [
+      /update.*language|language.*update/i, /preferred.*language/i, /language/i
+    ])
   };
 }
 
@@ -150,7 +154,8 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
                 name: (cols.name && data[cols.name]) || '',
                 parent: (cols.parent && data[cols.parent]) || '',
                 phone: (cols.phone && data[cols.phone]) || '',
-                submittedAt: (cols.timestamp && data[cols.timestamp]) || ''
+                submittedAt: (cols.timestamp && data[cols.timestamp]) || '',
+                language: (cols.language && data[cols.language]) || ''
               },
               $setOnInsert: {
                 id: key, key, status: 'new', notes: '', callLog: [],

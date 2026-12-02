@@ -19,7 +19,7 @@ const STATUSES = ['new', 'no_answer', 'call_back', 'enrolled', 'not_interested']
 // Starting subject list for the call desk. Admins can change it from the page
 // (stored in the `settings` collection), or set SUBJECTS="Maths,Science,..." on the server.
 const DEFAULT_SUBJECTS = (process.env.SUBJECTS ||
-  'Mathematics,Science,English,Sinhala,Tamil,ICT,History,Commerce,Combined Maths,Physics,Chemistry,Biology,Accounting,Economics')
+  'English Language,Literature,Math,Science,ICT,Commerce')
   .split(',').map(s => s.trim()).filter(Boolean);
 
 function cleanSubjects(list) {

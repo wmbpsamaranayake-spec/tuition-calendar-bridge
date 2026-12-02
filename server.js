@@ -145,7 +145,7 @@ function newId() {
 
 // ---------- Enrolment call desk (Google Sheet -> leads) ----------
 // Coordinator page: /app/calls.html
-const enrolments = mountEnrolments(app, () => db, { auth: requireAuth() });
+const enrolments = mountEnrolments(app, () => db, { auth: requireAuth(), adminAuth: requireAuth('admin') });
 
 // ---------- Home / status page ----------
 // ---------- Health check (for uptime monitors / CI) ----------

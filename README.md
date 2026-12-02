@@ -13,6 +13,7 @@ The coordinator opens `/app/calls.html` (phone or laptop), taps **Call** or **Wh
 and records the outcome: *No answer*, *Call back*, *Enrolled* or *Not interested*, plus a note.
 
 - The server checks the sheet every `SHEET_POLL_SECONDS` (default 60). New rows show up within about a minute.
+- **Subjects needed**: each registration has subject buttons. Tapping one saves straight away; "Other subject" adds a one-off subject for that student. Every logged call records the subjects selected at that moment, and the CSV export has a *Subjects selected* column. Admins can change the button list with **Edit subject list** (or set `SUBJECTS="Maths,Science,…"` on the server for the starting list).
 - The page refreshes every 20 s. New registrations trigger a sound, a red banner, a browser notification (after tapping **Turn on alerts**) and a count in the tab title.
 - Call status and notes are stored in MongoDB (`leads` collection), **not** in the sheet, so editing or re-sorting the sheet never loses the coordinator's work. **⬇ CSV** exports the sheet columns with the call outcomes.
 - Each row is identified by its `Timestamp` + phone column (Google Forms add `Timestamp` automatically). Override with `SHEET_KEY_COLUMNS`.
@@ -51,3 +52,4 @@ Each device asks for the PIN once.
 | `SHEET_KEY_COLUMNS` | Comma-separated columns that identify a row |
 | `SHEET_NAME_COLUMN`, `SHEET_PHONE_COLUMN` | Override detected columns |
 | `COORDINATOR_PIN` | PIN for the call desk |
+| `SUBJECTS` | Starting subject buttons, comma-separated (admins can edit them in the page) |

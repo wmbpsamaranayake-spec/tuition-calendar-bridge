@@ -92,6 +92,17 @@
   .log div{margin:3px 0}
   textarea{width:100%;min-height:56px;resize:vertical}
   .empty{padding:30px;text-align:center;color:var(--ink-soft);background:var(--card);border:1px dashed var(--line);border-radius:8px}
+  .thanks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ok-soft);border:1px solid #BFE3CF;border-radius:8px;padding:10px 12px;margin:10px 0}
+  .thanks .wa{background:#1FA855;color:#fff;border-color:#1FA855;font-weight:600}
+  .thanks small{color:var(--ink-soft)}
+  .sent{font-size:11px;background:var(--ok-soft);color:var(--ok);padding:2px 7px;border-radius:4px;font-weight:600}
+  .modal-bg{position:fixed;inset:0;background:rgba(10,21,48,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal-bg.show{display:flex}
+  .modal{background:var(--card);border-radius:10px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+  .modal h2{font-family:var(--font-display);margin:0 0 6px;font-size:20px;color:var(--pine)}
+  .modal p{font-size:13px;color:var(--ink-soft);margin:0 0 10px}
+  .modal textarea{min-height:320px;font-size:14px;line-height:1.45}
+  .modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
   .toast{position:fixed;right:16px;bottom:16px;background:var(--pine);color:#fff;padding:12px 16px;border-radius:8px;
     box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:320px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
   .toast.show{opacity:1;transform:none}
@@ -121,6 +132,7 @@
       <a class="btn" href="/app">← Dashboard</a>
       <span id="whoami" class="whoami" style="display:none"></span>
       <button id="logoutBtn" style="display:none" onclick="logout()">Log out</button>
+      <button id="editMsgBtn" style="display:none" onclick="openMessageEditor()">✏️ Thank-you message</button>
       <input id="callerName" placeholder="Your name" style="width:120px;display:none" title="Saved with each call you log">
       <button id="notifBtn" onclick="enableNotifications()">🔔 Alerts</button>
       <button onclick="syncNow()" id="syncBtn">↻ Sync</button>
@@ -143,6 +155,16 @@
   <div id="list"></div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="modal-bg" id="msgModal" onclick="if(event.target===this)closeMessageEditor()">
+  <div class="modal">
+    <h2>Thank-you message</h2>
+    <p>Sent on WhatsApp to interested parents. These words are filled in for each student:
+      <b>{parent}</b>, <b>{student}</b>, <b>{subjects}</b>, <b>{caller}</b>. A line is left out when its word is empty
+      (e.g. no subjects selected). Use *stars* for <b>bold</b> in WhatsApp.</p>
+    <textarea id="msgText"></textarea>
+    <div class="row"><button onclick="closeMessageEditor()">Cancel</button><button class="primary" onclick="saveMessage()">Save message</button></div>
+  </div>
+</div>
 
 <script>
 const COUNTRY_CODE = '94';           // used to build WhatsApp links from local numbers like 07X…
@@ -176,6 +198,8 @@ let freshIds = new Set();
 let pin = store.get('pin','');
 let subjectList = [];                 // master list of subject buttons
 let isAdmin = false;
+let myName = '';
+let messageTemplate = '';
 const drafts = {};                    // unsaved note text per lead, kept across refreshes
 
 const $ = id => document.getElementById(id);
@@ -300,7 +324,7 @@ function card(l){
         <div class="meta">${sub}</div>
         <div class="tags"><span class="lang ${l.language?'':'none'}" title="Language for updates">🗣 ${l.language?esc(l.language):'Not specified'}</span></div>
         ${l.lastCalledAt?`<div class="lastcall">Last call: ${fmt(l.lastCalledAt)}${l.lastCalledBy?' by <b>'+esc(l.lastCalledBy)+'</b>':''}</div>`:''}
-        ${(l.subjects||[]).length?`<div class="tags">${l.subjects.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
+        ${(l.subjects||[]).length||l.thankYouSentAt?`<div class="tags">${(l.subjects||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${l.thankYouSentAt?'<span class="sent">✓ Thank-you sent</span>':''}</div>`:''}
       </div>
       <span class="pill p-${l.status}">${st.short}</span>
       ${l.phone?`<div class="call-btns" onclick="event.stopPropagation()">
@@ -317,6 +341,10 @@ function card(l){
       </div>
       <div style="font-size:13px;font-weight:600">Call note</div>
       <textarea id="note-${l.id}" oninput="drafts['${l.id}']=this.value" placeholder="What did the parent say? e.g. wants Grade 10 Maths, will pay on Monday">${esc(drafts[l.id]||'')}</textarea>
+      ${(l.status==='enrolled'||l.status==='call_back') && l.phone ? `<div class="thanks">
+        <button class="wa" onclick="sendThanks('${l.id}')">💬 ${l.thankYouSentAt?'Send thank-you again':'Send thank-you on WhatsApp'}</button>
+        <small>${l.thankYouSentAt?`Sent ${fmt(l.thankYouSentAt)}${l.thankYouSentBy?' by '+esc(l.thankYouSentBy):''}`:'Thank-you note with referral offer & links'}</small>
+      </div>`:''}
       <div class="outcome">
         ${Object.entries(STATUS).filter(([k])=>k!=='new').map(([k,s])=>`<button class="${l.status===k?'sel':''}" onclick="logCall('${l.id}','${k}')"><span class="pill p-${k}">${s.label}</span></button>`).join('')}
         <button onclick="logCall('${l.id}',null)">Save note only</button>
@@ -365,6 +393,57 @@ function addOther(id){
 
 async function loadSubjectList(){
   try{ subjectList = (await api('/api/lead-subjects')).subjects || []; render(); }catch{}
+}
+
+// ---------- Thank-you WhatsApp message ----------
+async function loadMessage(){
+  try{ messageTemplate = (await api('/api/lead-message')).text || ''; }catch{}
+}
+
+function joinNice(list){
+  return list.length<2 ? (list[0]||'') : list.slice(0,-1).join(', ')+' and '+list[list.length-1];
+}
+
+function buildMessage(l){
+  const values = {
+    parent: l.parent || 'Parent',
+    student: (l.name || '').trim() || 'your child',
+    subjects: joinNice(l.subjects||[]),
+    caller: myName || 'The eMentors team'
+  };
+  return messageTemplate.split('\n')
+    .filter(line => !/\{(\w+)\}/.test(line) || [...line.matchAll(/\{(\w+)\}/g)].every(m => values[m[1]] !== ''))
+    .join('\n')
+    .replace(/\{(\w+)\}/g, (m, k) => k in values ? values[k] : m)
+    .replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function sendThanks(id){
+  const l = leads.find(x=>x.id===id); if(!l) return;
+  if(!messageTemplate) await loadMessage();
+  const text = buildMessage(l);
+  if(/\[[^\]]{3,}\]/.test(text) && !confirm('The message still has [ ] gaps (referral offer or links) that an admin needs to fill in.\n\nSend it anyway?')) return;
+  // Open WhatsApp first (inside the click, so the browser doesn't block it), then record it.
+  window.open(`https://wa.me/${waNumber(l.phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  try{
+    const updated = await api(`/api/leads/${id}/thanked`, { method:'POST', body: JSON.stringify({ by: store.get('caller','') }) });
+    leads = leads.map(x=>x.id===id?updated:x); render();
+  }catch(e){ if(e.message!=='pin') toast('WhatsApp opened, but could not record it — check connection'); }
+}
+
+async function openMessageEditor(){
+  await loadMessage();
+  $('msgText').value = messageTemplate;
+  $('msgModal').classList.add('show');
+}
+function closeMessageEditor(){ $('msgModal').classList.remove('show'); }
+async function saveMessage(){
+  const text = $('msgText').value;
+  if(!text.trim()){ toast('The message cannot be empty'); return; }
+  try{
+    messageTemplate = (await api('/api/lead-message', { method:'PUT', body: JSON.stringify({ text }) })).text;
+    closeMessageEditor(); toast('Thank-you message saved');
+  }catch(e){ if(e.message!=='pin') toast('Only admins can change the message'); }
 }
 
 async function editSubjectList(){
@@ -442,6 +521,8 @@ updateNotifBtn();
  fetch('/api/me').then(r=>r.ok?r.json():null).then(me=>{
   if(me){
     isAdmin = me.role==='admin';
+    myName = me.name || me.username || '';
+    if(isAdmin) $('editMsgBtn').style.display = '';
     $('whoami').innerHTML = `👤 <b>${esc(me.name || me.username)}</b>${isAdmin?' (admin)':''}`;
     $('whoami').style.display = ''; $('logoutBtn').style.display = '';
     render();
@@ -455,6 +536,7 @@ async function logout(){
   location.href = '/login';
 }
 loadSubjectList();
+loadMessage();
 load();
 setInterval(load, POLL_MS);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) load(); });

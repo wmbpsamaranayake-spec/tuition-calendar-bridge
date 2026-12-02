@@ -73,6 +73,16 @@
   .fields dt{color:var(--ink-soft)} .fields dd{margin:0;word-break:break-word}
   .outcome{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
   .outcome button.sel{outline:2px solid var(--ink)}
+  .subj-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:6px}
+  .subj-head a{font-weight:400;color:var(--ink-soft);font-size:12px;cursor:pointer}
+  .subjects{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .subjects button{border-radius:999px;padding:7px 12px;font-size:13px;min-height:36px}
+  .subjects button[aria-pressed="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
+  .subjects button[aria-pressed="true"]::before{content:'✓ '}
+  .subjects .add{display:flex;gap:4px}
+  .subjects .add input{width:130px;padding:6px 10px;border-radius:999px}
+  .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+  .tag{font-size:11px;background:var(--brass-soft);color:#6b5200;padding:2px 7px;border-radius:4px}
   .log{font-size:13px;color:var(--ink-soft);margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
   .log div{margin:3px 0}
   textarea{width:100%;min-height:56px;resize:vertical}
@@ -103,6 +113,7 @@
       <div class="sub" id="syncInfo">Loading…</div>
     </div>
     <div class="actions">
+      <a class="btn" href="/app">← Dashboard</a>
       <input id="callerName" placeholder="Your name" style="width:120px" title="Saved with each call you log">
       <button id="notifBtn" onclick="enableNotifications()">🔔 Alerts</button>
       <button onclick="syncNow()" id="syncBtn">↻ Sync</button>
@@ -156,6 +167,9 @@ let filter = store.get('filter','new');
 let openId = null;
 let freshIds = new Set();
 let pin = store.get('pin','');
+let subjectList = [];                 // master list of subject buttons
+let isAdmin = false;
+const drafts = {};                    // unsaved note text per lead, kept across refreshes
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -165,8 +179,12 @@ $('callerName').addEventListener('change', e=>store.set('caller', e.target.value
 $('search').addEventListener('input', render);
 
 async function api(path, opts={}){
-  const res = await fetch(path, { ...opts, headers:{ 'Content-Type':'application/json', 'x-coordinator-pin': pin, ...(opts.headers||{}) } });
-  if(res.status===401){ showPinGate(); throw new Error('pin'); }
+  const res = await fetch(path, { ...opts, headers:{ 'Content-Type':'application/json', 'Accept':'application/json', 'x-coordinator-pin': pin, ...(opts.headers||{}) } });
+  if(res.status===401){
+    const body = await res.json().catch(()=>({}));
+    if(body.error==='pin_required'){ showPinGate(); throw new Error('pin'); }
+    location.href = '/login'; throw new Error('pin');
+  }
   if(!res.ok) throw new Error('HTTP '+res.status);
   return res.json();
 }
@@ -189,8 +207,16 @@ async function load(){
   leads = incoming;
   renderNotices(data);
   setSyncInfo(data.lastSyncAt ? `Sheet checked ${ago(data.lastSyncAt)} · ${leads.length} registrations` : 'Waiting for first sheet sync…');
-  render();
+  if(typingInList()) pendingRender = true; else render();
 }
+
+// Don't redraw the list while someone is typing in it (it would drop the cursor).
+let pendingRender = false;
+function typingInList(){
+  const a = document.activeElement;
+  return a && $('list').contains(a) && (a.tagName==='TEXTAREA' || a.tagName==='INPUT');
+}
+document.addEventListener('focusout', ()=>setTimeout(()=>{ if(pendingRender && !typingInList()){ pendingRender=false; render(); } }, 0));
 
 function renderNotices(data){
   const n = [];
@@ -239,7 +265,7 @@ function render(){
   const q = $('search').value.trim().toLowerCase();
   const fn = (FILTERS.find(f=>f[0]===filter)||FILTERS[0])[2];
   let list = leads.filter(fn);
-  if(q) list = list.filter(l=>JSON.stringify(l.data||{}).toLowerCase().includes(q) || (l.notes||'').toLowerCase().includes(q));
+  if(q) list = list.filter(l=>JSON.stringify(l.data||{}).toLowerCase().includes(q) || (l.notes||'').toLowerCase().includes(q) || (l.subjects||[]).join(' ').toLowerCase().includes(q));
   if(filter==='follow') list.sort((a,b)=>String(a.lastCalledAt||'').localeCompare(String(b.lastCalledAt||'')));
 
   $('list').innerHTML = list.length ? list.map(card).join('') : `<div class="empty">${leads.length?'Nothing here.':'No registrations yet. New rows from the sheet will appear here automatically.'}</div>`;
@@ -258,13 +284,14 @@ function card(l){
   const st = STATUS[l.status] || STATUS.new;
   const isUnseen = l.status==='new' && !seen.has(l.id);
   const fields = Object.entries(l.data||{}).filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-  const log = (l.callLog||[]).slice().reverse().map(c=>`<div>${fmt(c.at)}${c.by?' · '+esc(c.by):''} — <b>${c.status?esc(STATUS[c.status]?.label||c.status):'Note'}</b>${c.note?': '+esc(c.note):''}</div>`).join('');
+  const log = (l.callLog||[]).slice().reverse().map(c=>`<div>${fmt(c.at)}${c.by?' · '+esc(c.by):''} — <b>${c.status?esc(STATUS[c.status]?.label||c.status):'Note'}</b>${c.note?': '+esc(c.note):''}${c.subjects&&c.subjects.length?' <span class="tag">'+c.subjects.map(esc).join(', ')+'</span>':''}</div>`).join('');
   const sub = [l.parent && l.parent!==l.name ? 'Parent: '+esc(l.parent) : '', l.phone?esc(l.phone):'', l.submittedAt?'Registered '+esc(l.submittedAt):''].filter(Boolean).join(' · ');
   return `<div class="lead s-${l.status} ${openId===l.id?'open':''} ${freshIds.has(l.id)?'fresh':''}" id="lead-${l.id}">
     <div class="top" onclick="toggle('${l.id}')">
       <div class="who">
         <div class="name">${esc(l.name||l.parent||'(no name)')}${isUnseen?'<span class="unseen">NEW</span>':''}</div>
         <div class="meta">${sub}</div>
+        ${(l.subjects||[]).length?`<div class="tags">${l.subjects.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
       </div>
       <span class="pill p-${l.status}">${st.short}</span>
       ${l.phone?`<div class="call-btns" onclick="event.stopPropagation()">
@@ -274,8 +301,13 @@ function card(l){
     </div>
     <div class="body">
       <dl class="fields">${fields}</dl>
+      <div class="subj-head"><span>Subjects needed</span>${isAdmin?`<a onclick="editSubjectList()">Edit subject list</a>`:''}</div>
+      <div class="subjects">
+        ${subjectChoices(l).map(t=>`<button aria-pressed="${(l.subjects||[]).includes(t)}" onclick="toggleSubject('${l.id}', this.dataset.s)" data-s="${esc(t)}">${esc(t)}</button>`).join('')}
+        <span class="add"><input id="other-${l.id}" placeholder="Other subject" onkeydown="if(event.key==='Enter')addOther('${l.id}')"><button onclick="addOther('${l.id}')">+ Add</button></span>
+      </div>
       <div style="font-size:13px;font-weight:600">Call note</div>
-      <textarea id="note-${l.id}" placeholder="What did the parent say? e.g. wants Grade 10 Maths, will pay on Monday"></textarea>
+      <textarea id="note-${l.id}" oninput="drafts['${l.id}']=this.value" placeholder="What did the parent say? e.g. wants Grade 10 Maths, will pay on Monday">${esc(drafts[l.id]||'')}</textarea>
       <div class="outcome">
         ${Object.entries(STATUS).filter(([k])=>k!=='new').map(([k,s])=>`<button class="${l.status===k?'sel':''}" onclick="logCall('${l.id}','${k}')"><span class="pill p-${k}">${s.label}</span></button>`).join('')}
         <button onclick="logCall('${l.id}',null)">Save note only</button>
@@ -284,6 +316,57 @@ function card(l){
       ${log?`<div class="log">${log}</div>`:''}
     </div>
   </div>`;
+}
+
+// Buttons = master list + anything this student already has that isn't on it.
+function subjectChoices(l){
+  const extra = (l.subjects||[]).filter(t=>!subjectList.some(m=>m.toLowerCase()===t.toLowerCase()));
+  return [...subjectList, ...extra];
+}
+
+async function saveSubjects(id, subjects){
+  const before = leads.find(l=>l.id===id);
+  const prev = before ? before.subjects : [];
+  leads = leads.map(l=>l.id===id?{...l, subjects}:l);   // update screen straight away
+  render();
+  try{
+    const updated = await api(`/api/leads/${id}/subjects`, { method:'POST', body: JSON.stringify({ subjects }) });
+    leads = leads.map(l=>l.id===id?updated:l);
+  }catch(e){
+    if(e.message==='pin') return;
+    leads = leads.map(l=>l.id===id?{...l, subjects:prev}:l);
+    toast('Could not save subjects — check connection');
+  }
+  render();
+}
+
+function toggleSubject(id, subject){
+  const l = leads.find(x=>x.id===id); if(!l) return;
+  const cur = l.subjects||[];
+  saveSubjects(id, cur.includes(subject) ? cur.filter(t=>t!==subject) : [...cur, subject]);
+}
+
+function addOther(id){
+  const input = $('other-'+id); const t = (input?.value||'').trim();
+  if(!t) return;
+  const l = leads.find(x=>x.id===id); if(!l) return;
+  const cur = l.subjects||[];
+  if(!cur.some(x=>x.toLowerCase()===t.toLowerCase())) saveSubjects(id, [...cur, t]);
+}
+
+async function loadSubjectList(){
+  try{ subjectList = (await api('/api/lead-subjects')).subjects || []; render(); }catch{}
+}
+
+async function editSubjectList(){
+  const v = prompt('Subject buttons, separated by commas:', subjectList.join(', '));
+  if(v===null) return;
+  const subjects = v.split(',').map(t=>t.trim()).filter(Boolean);
+  if(!subjects.length){ toast('The list cannot be empty'); return; }
+  try{
+    subjectList = (await api('/api/lead-subjects', { method:'PUT', body: JSON.stringify({ subjects }) })).subjects;
+    toast('Subject list updated'); render();
+  }catch(e){ if(e.message!=='pin') toast('Only admins can change the subject list'); }
 }
 
 function toggle(id){
@@ -299,6 +382,7 @@ async function logCall(id, status){
     const updated = await api(`/api/leads/${id}/call`, { method:'POST', body: JSON.stringify({ status, note, by: store.get('caller','') }) });
     leads = leads.map(l=>l.id===id?updated:l);
     markSeen(id);
+    delete drafts[id];
     toast(status ? `Saved: ${STATUS[status].label}` : 'Note saved');
     if(status && status!=='new') openId = null;
     render();
@@ -345,6 +429,12 @@ function ago(d){ const s=Math.round((Date.now()-new Date(d))/1000); return s<60?
 
 $('exportLink').addEventListener('click', e=>{ e.preventDefault(); location.href='/api/leads/export.csv'+(pin?'?pin='+encodeURIComponent(pin):''); });
 updateNotifBtn();
+// Pre-fill the caller name from the logged-in account, when there is one.
+ fetch('/api/me').then(r=>r.ok?r.json():null).then(me=>{
+  if(me){ isAdmin = me.role==='admin'; render(); }
+  if(me && !$('callerName').value){ $('callerName').value = me.name || me.username || ''; store.set('caller', $('callerName').value); }
+}).catch(()=>{});
+loadSubjectList();
 load();
 setInterval(load, POLL_MS);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) load(); });

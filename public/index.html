@@ -5,20 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Register — Tuition Operations Ledger</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root{
-    --paper: #F2F3F6;
-    --paper-dark: #E4E7EE;
-    --card: #FFFFFF;
-    --ink: #16233F;
-    --ink-soft: #52607C;
+    --paper: #0A1530;
+    --paper-dark: #13244A;
+    --card: #16264F;
+    --ink: #E7EAF2;
+    --ink-soft: #9AA6C3;
     --pine: #0F1F3E;
     --pine-dark: #0A1530;
     --brass: #C9A227;
-    --brass-dark: #A9861A;
-    --stamp: #B33A3A;
-    --teal: #0F1F3E;
-    --line: rgba(22,35,63,0.14);
+    --brass-dark: #E3BE4E;
+    --stamp: #D6585B;
+    --teal: #C9A227;
+    --line: rgba(231,234,242,0.14);
     --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif;
     --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
@@ -26,9 +27,7 @@
   *{box-sizing:border-box;}
   body{
     margin:0;
-    background:
-      linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 34px,
-      var(--paper);
+    background: var(--paper);
     color:var(--ink);
     font-family:var(--font-body);
     min-height:100vh;
@@ -45,7 +44,7 @@
   .masthead .crest{width:52px; height:52px; flex:none;}
   .masthead h1{
     font-family:var(--font-display); font-weight:700; letter-spacing:0.5px;
-    font-size:30px; margin:0; color:var(--pine-dark);
+    font-size:30px; margin:0; color:var(--brass-dark);
   }
   .masthead .sub{font-size:12px; letter-spacing:2.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:4px;}
   .masthead .today{font-family:var(--font-mono); font-size:13px; color:var(--ink-soft); text-align:right;}
@@ -59,7 +58,7 @@
     position:relative; top:1px;
   }
   nav.tabs button.active{
-    background:var(--card); color:var(--pine-dark); font-weight:700;
+    background:var(--card); color:var(--brass-dark); font-weight:700;
     border:1px solid var(--ink); border-bottom:3px solid var(--card);
   }
   .tabline{border-bottom:1px solid var(--ink); margin-bottom:22px;}
@@ -73,12 +72,12 @@
   .grid.two{grid-template-columns:1.3fr 1fr;}
   .card{
     background:var(--card); border:1px solid var(--line); border-radius:3px;
-    padding:16px 18px; box-shadow:0 1px 0 rgba(33,49,77,0.05);
+    padding:16px 18px; box-shadow:0 1px 0 rgba(0,0,0,0.25);
   }
-  .card h3{margin:0 0 12px; font-family:var(--font-display); font-size:15px; color:var(--pine-dark); letter-spacing:0.2px;}
+  .card h3{margin:0 0 12px; font-family:var(--font-display); font-size:15px; color:var(--brass-dark); letter-spacing:0.2px;}
   .kpi-card{position:relative; overflow:hidden;}
   .kpi-card .label{font-size:11px; text-transform:uppercase; letter-spacing:1.6px; color:var(--ink-soft);}
-  .kpi-card .value{font-family:var(--font-mono); font-size:30px; font-weight:600; margin-top:6px; color:var(--pine-dark);}
+  .kpi-card .value{font-family:var(--font-mono); font-size:30px; font-weight:600; margin-top:6px; color:var(--brass-dark);}
   .kpi-card .foot{font-size:11.5px; color:var(--ink-soft); margin-top:4px;}
 
   /* Bell stamp — signature element for punctuality */
@@ -101,7 +100,7 @@
   .alert.warn .dot{background:var(--stamp);}
   .alert.info .dot{background:var(--brass);}
   .alert .txt{font-size:13.5px; line-height:1.45;}
-  .alert .txt b{color:var(--pine-dark);}
+  .alert .txt b{color:var(--brass-dark);}
 
   .ai-box{border:1px solid var(--line); border-radius:3px; padding:14px 16px; background:var(--paper-dark); margin-top:12px;}
   .ai-item{font-size:13.5px; line-height:1.5; padding:8px 0; border-bottom:1px dashed var(--line);}
@@ -110,10 +109,10 @@
 
   button.primary{
     font-family:var(--font-display); font-weight:700; letter-spacing:0.3px; font-size:13.5px;
-    background:var(--pine); color:var(--paper); border:none; padding:10px 18px; border-radius:3px;
+    background:var(--brass); color:var(--pine-dark); border:none; padding:10px 18px; border-radius:3px;
     cursor:pointer;
   }
-  button.primary:hover{background:var(--pine-dark);}
+  button.primary:hover{background:#B08D22;}
   button.primary:disabled{opacity:0.55; cursor:wait;}
   button.ghost{
     font-family:var(--font-body); font-size:12.5px; background:transparent; border:1px solid var(--line);
@@ -128,7 +127,7 @@
   label{display:block; font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--ink-soft); margin-bottom:5px;}
   input, select, textarea{
     width:100%; font-family:var(--font-mono); font-size:13.5px; padding:8px 9px;
-    border:1px solid var(--line); border-radius:3px; background:#fff; color:var(--ink);
+    border:1px solid var(--line); border-radius:3px; background:#fff; color:#16233F;
   }
   textarea{font-family:var(--font-body); resize:vertical; min-height:52px;}
   .schedule-days{display:flex; gap:8px; flex-wrap:wrap;}
@@ -148,6 +147,119 @@
   .toprow{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;}
   .chip{display:inline-block; font-family:var(--font-mono); font-size:11px; padding:2px 8px; border-radius:10px; background:var(--paper-dark); color:var(--ink-soft); margin-left:6px;}
   canvas{max-height:260px;}
+
+  /* Reports tree */
+  details.report-teacher{border:1px solid var(--line); border-radius:3px; margin-bottom:10px; background:var(--paper-dark); overflow:hidden;}
+  details.report-teacher > summary{padding:11px 14px; cursor:pointer; font-family:var(--font-display); font-weight:700; color:var(--brass-dark); list-style:none; font-size:14.5px;}
+  details.report-teacher > summary::-webkit-details-marker{display:none;}
+  details.report-teacher > summary::before{content:'▸  '; }
+  details.report-teacher[open] > summary::before{content:'▾  ';}
+  details.report-teacher[open] > summary{border-bottom:1px solid var(--line);}
+  .report-body{padding:10px 14px 14px 26px;}
+  details.report-class{border-left:2px solid var(--line); padding-left:12px; margin-bottom:10px;}
+  details.report-class > summary{padding:6px 0; cursor:pointer; font-weight:600; font-size:13.5px; list-style:none;}
+  details.report-class > summary::-webkit-details-marker{display:none;}
+  details.report-class > summary::before{content:'▸  '; color:var(--ink-soft);}
+  details.report-class[open] > summary::before{content:'▾  ';}
+  details.report-month{margin:4px 0 4px 18px;}
+  details.report-month > summary{padding:5px 0; cursor:pointer; font-size:12.5px; color:var(--ink-soft); font-family:var(--font-mono); list-style:none;}
+  details.report-month > summary::-webkit-details-marker{display:none;}
+  details.report-month > summary::before{content:'▸  ';}
+  details.report-month[open] > summary::before{content:'▾  ';}
+  /* Pagination */
+  .pager{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line);}
+  .pager-info{font-size:12px; color:var(--ink-soft); font-family:var(--font-mono);}
+  .pager-controls{display:flex; align-items:center; gap:4px; flex-wrap:wrap;}
+  .pager-btn{padding:5px 10px; font-size:12px; min-width:32px;}
+  .pager-btn.active{background:var(--brass); color:var(--pine-dark); border-color:var(--brass); font-weight:700;}
+  .pager-btn:disabled{opacity:0.35; cursor:default;}
+  .pager-gap{color:var(--ink-soft); padding:0 4px; font-size:12px;}
+  .pager-size{width:auto; padding:5px 8px; font-size:12px; margin-left:8px;}
+
+  /* Monthly teacher report: on-screen preview and PDF/print */
+  #reportOverlay{display:none; position:fixed; inset:0; background:rgba(10,21,48,0.88); z-index:1100; overflow:auto; padding:18px 12px 48px;}
+  .rp-toolbar{max-width:210mm; margin:0 auto 12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;}
+  .rp-toolbar .rp-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .rp-toolbar .rp-status{flex-basis:100%; font-size:12.5px; color:var(--ink-soft); line-height:1.45;}
+  .rp-paper{max-width:210mm; margin:0 auto; background:#fff; color:#16233F; padding:14mm; font-family:Arial, Helvetica, sans-serif; font-size:12.5px; line-height:1.45; box-shadow:0 8px 40px rgba(0,0,0,0.5); -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .rp-paper, .rp-paper *{box-sizing:border-box;}
+  .rp-head{display:flex; justify-content:space-between; align-items:center; border-bottom:3px double #0F1F3E; padding-bottom:10px; margin-bottom:10px;}
+  .rp-brand{display:flex; align-items:center; gap:12px;}
+  .rp-brand img{width:50px; height:50px;}
+  .rp-brand .org{font-family:Georgia,'Times New Roman',serif; font-weight:700; font-size:18px; color:#0F1F3E; letter-spacing:0.4px;}
+  .rp-brand .sub{font-size:9.5px; letter-spacing:2px; text-transform:uppercase; color:#52607C;}
+  .rp-title{text-align:right;}
+  .rp-title .t{font-family:Georgia,'Times New Roman',serif; font-weight:700; font-size:17px; color:#0F1F3E;}
+  .rp-title .m{font-size:13px; font-weight:700; color:#8A6D10;}
+  .rp-meta{display:flex; justify-content:space-between; gap:12px; font-size:11.5px; color:#52607C; margin-bottom:12px;}
+  .rp-meta b{color:#16233F;}
+  .rp-kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px;}
+  .rp-kpi{border:1px solid #D5D9E3; border-top:3px solid #C9A227; border-radius:3px; padding:8px 10px; break-inside:avoid;}
+  .rp-kpi .l{font-size:9px; text-transform:uppercase; letter-spacing:1px; color:#52607C;}
+  .rp-kpi .v{font-family:Consolas,Menlo,'Courier New',monospace; font-size:21px; font-weight:700; color:#0F1F3E; margin-top:2px;}
+  .rp-kpi .f{font-size:10.5px; color:#52607C; margin-top:1px;}
+  .rp-h{font-family:Georgia,'Times New Roman',serif; font-weight:700; font-size:14px; color:#0F1F3E; border-bottom:1px solid #C9A227; padding-bottom:3px; margin-bottom:7px;}
+  .rp-sec{margin-bottom:14px; break-inside:avoid;}
+  .rp-two{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; align-items:start;}
+  .rp-box{border:1px solid #D5D9E3; border-radius:3px; padding:9px 12px; break-inside:avoid;}
+  .rp-box.good{border-left:4px solid #C9A227;}
+  .rp-box.focus{border-left:4px solid #B33A3A;}
+  .rp-box h4{margin:0 0 6px; font-family:Georgia,'Times New Roman',serif; font-size:13px; color:#0F1F3E;}
+  .rp-box ul, .rp-notes ul{margin:0; padding-left:16px;}
+  .rp-box li{margin-bottom:5px; font-size:11.5px;}
+  table.rp-table{width:100%; border-collapse:collapse; font-size:11px;}
+  table.rp-table th{text-align:left; font-size:9px; text-transform:uppercase; letter-spacing:0.8px; color:#52607C; border-bottom:1.5px solid #0F1F3E; padding:5px 6px; font-family:Arial,Helvetica,sans-serif;}
+  table.rp-table td{padding:6px; border-bottom:1px solid #E3E6EE; vertical-align:middle; font-family:Arial,Helvetica,sans-serif; color:#16233F;}
+  table.rp-table th.num, table.rp-table td.num{text-align:right; white-space:nowrap;}
+  table.rp-table tr{break-inside:avoid;}
+  table.rp-table tr.rp-total td{font-weight:700; border-top:1.5px solid #0F1F3E; border-bottom:none; background:#F4F5F9;}
+  .rp-bar{height:8px; background:#E3E6EE; border-radius:4px; overflow:hidden;}
+  .rp-bar i{display:block; height:100%;}
+  .rp-small{font-size:11px; color:#52607C; margin-top:4px;}
+  .rp-notes{font-size:10.5px; color:#52607C; border-top:1px solid #D5D9E3; padding-top:8px; margin-top:6px;}
+  .rp-notes li{margin-bottom:3px;}
+  .rp-foot{font-size:9.5px; color:#8A93A8; text-align:center; margin-top:14px;}
+  .rp-comments{margin-bottom:14px;}
+  .rp-comments-input{width:100%; font-family:Arial,Helvetica,sans-serif; font-size:12.5px; line-height:1.5; color:#16233F; background:#FBFBFD; border:1px dashed #9AA6C3; border-radius:3px; padding:8px 10px; resize:vertical;}
+  .rp-comments-print{display:none; white-space:pre-wrap; font-size:12.5px; line-height:1.5; color:#16233F; border-left:4px solid #0F1F3E; padding:2px 0 2px 10px;}
+  @page{ size:A4; margin:14mm; }
+  @media print{
+    body.printing-report{background:#fff !important;}
+    body.printing-report > *:not(#reportOverlay){display:none !important;}
+    body.printing-report #reportOverlay{display:block !important; position:static !important; background:none !important; padding:0 !important; overflow:visible !important;}
+    body.printing-report .rp-toolbar{display:none !important;}
+    body.printing-report .rp-paper{padding:0 !important; box-shadow:none !important; max-width:none !important; margin:0 !important;}
+    .rp-comments-input{display:none !important;}
+    .rp-comments-print{display:block !important;}
+    .rp-comments:not(.has-text){display:none !important;}
+  }
+
+  /* Review-before-save popup */
+  .review-row{display:flex; justify-content:space-between; gap:14px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px;}
+  .review-row span:first-child{color:var(--ink-soft); font-size:11px; text-transform:uppercase; letter-spacing:1px; padding-top:2px; flex:none;}
+  .review-row span:last-child{font-family:var(--font-mono); text-align:right; word-break:break-word; white-space:pre-wrap;}
+  .review-flags{margin-top:14px;}
+  .review-flag{font-size:12.5px; line-height:1.45; padding:8px 10px; border-radius:3px; margin-bottom:6px;}
+  .review-flag.check{background:rgba(214,88,91,0.14); border-left:3px solid var(--stamp); color:var(--ink);}
+  .review-flag.info{background:var(--paper-dark); border-left:3px solid var(--brass); color:var(--ink-soft);}
+  table.report-table{margin:6px 0 10px 18px; width:calc(100% - 18px);}
+  table.report-table th, table.report-table td{padding:6px 8px; font-size:12px;}
+
+  /* Class/teacher performance tables */
+  table.perf-table td.warn{color:var(--stamp); font-weight:600;}
+  table.perf-table td.good{color:var(--brass-dark);}
+
+  /* Month toggle for class-wise / teacher-wise performance */
+  .perf-month-toggle{display:flex; gap:6px;}
+  .perf-month-btn.active{background:var(--brass); color:var(--pine-dark); border-color:var(--brass); font-weight:700;}
+
+  /* Monthly hours tracker */
+  .hours-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(130px,1fr)); gap:14px; margin:10px 0 6px 18px;}
+  .hours-card{background:var(--card); border:1px solid var(--line); border-radius:4px; padding:12px 8px; text-align:center;}
+  .hours-card canvas{margin:0 auto 8px; display:block;}
+  .hours-card-name{font-size:12px; font-weight:600; line-height:1.3;}
+  .hours-card-figure{font-family:var(--font-mono); font-size:11.5px; color:var(--ink-soft); margin-top:3px;}
+  .hours-card-status{font-size:11px; font-weight:600; margin-top:3px;}
   @media(max-width:820px){
     .grid.kpi{grid-template-columns:repeat(2,1fr);}
     .grid.two{grid-template-columns:1fr;}
@@ -166,7 +278,14 @@
         <div class="sub">Eminent Edification · Tuition Operations Ledger</div>
       </div>
     </div>
-    <div class="today" id="todayLabel"></div>
+    <div style="text-align:right;">
+      <div class="today" id="todayLabel"></div>
+      <div style="margin-top:4px; font-size:12px; color:var(--ink-soft);">
+        <span id="currentUserLabel"></span>
+        <a href="/app/calls.html" style="margin-left:8px; font-size:11px; color:var(--pine-dark); font-weight:600;">📞 Enrolment calls</a>
+        <button class="ghost" id="logoutBtn" style="margin-left:8px; padding:3px 9px; font-size:11px;">Log out</button>
+      </div>
+    </div>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -175,12 +294,21 @@
     <button data-view="classes">Classes &amp; Schedule</button>
     <button data-view="admissions">Admissions</button>
     <button data-view="teachers">Teachers</button>
+    <button data-view="reports">Reports</button>
+    <button data-view="hours">Hours</button>
     <button data-view="settings">Settings</button>
+    <button data-view="users" id="usersTabBtn" style="display:none;">Users</button>
   </nav>
   <div class="tabline"></div>
 
   <!-- DASHBOARD -->
   <section class="view active" id="view-dashboard">
+    <div class="toprow" style="margin-bottom:14px;">
+      <span></span>
+      <a href="tv.html" target="_blank" rel="noopener">
+        <button class="ghost">Open TV Display ↗</button>
+      </a>
+    </div>
     <div class="grid kpi" id="kpiGrid" style="margin-bottom:18px;"></div>
 
     <div class="grid two" style="margin-bottom:18px;">
@@ -191,6 +319,39 @@
       <div class="card">
         <h3>Alerts</h3>
         <div id="alertsList"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <div class="toprow">
+        <h3 style="margin:0;">Class-wise Performance</h3>
+        <div class="perf-month-toggle" data-target="class">
+          <button class="ghost perf-month-btn" data-scope="previous">Previous Month</button>
+          <button class="ghost perf-month-btn" data-scope="current">This Month</button>
+        </div>
+      </div>
+      <div id="classPerformanceTableWrap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <div class="toprow">
+        <h3 style="margin:0;">Teacher-wise Performance</h3>
+        <div class="perf-month-toggle" data-target="teacher">
+          <button class="ghost perf-month-btn" data-scope="previous">Previous Month</button>
+          <button class="ghost perf-month-btn" data-scope="current">This Month</button>
+        </div>
+      </div>
+      <div id="teacherPerformanceTableWrap"></div>
+    </div>
+
+    <div class="grid two" style="margin-bottom:18px;">
+      <div class="card">
+        <h3>Attendance Rate by Class <span id="classChartMonthLabel" style="font-weight:400; font-size:11px; color:var(--ink-soft);"></span></h3>
+        <div id="classAttendanceChartWrap"></div>
+      </div>
+      <div class="card">
+        <h3>Average Punctuality by Teacher <span id="teacherChartMonthLabel" style="font-weight:400; font-size:11px; color:var(--ink-soft);"></span></h3>
+        <div id="teacherPunctualityChartWrap"></div>
       </div>
     </div>
 
@@ -216,7 +377,7 @@
 
   <!-- LOG SESSION -->
   <section class="view" id="view-log">
-    <div class="note">If a calendar bridge URL is set under <b>Settings</b>, expected start time is pulled live from your Google Calendar (matched by class name in the event title). If no matching event is found for that day, it falls back to the manual weekly schedule set under "Classes &amp; Schedule".</div>
+    <div class="note">Expected start time is pulled live from your Google Calendar. A class matches any event whose title <b>starts with</b> the class name — so a class named <b>Grade 4 - English- Ph/Online</b> matches an event titled <b>Grade 4 - English- Ph/Online - Alpha</b>, <b>... - Beta</b>, or one with no room at all. Enter the class name as the stable part only, without any room — don't include the room in the class name itself. If no matching event is found for that day, it falls back to the manual weekly schedule set under "Classes &amp; Schedule".</div>
     <div class="card">
       <h3>Log Today's Session</h3>
       <form class="entry" id="sessionForm">
@@ -258,13 +419,14 @@
           <textarea id="s_notes" placeholder="Anything worth flagging about today's class..."></textarea>
         </div>
         <div class="full">
-          <button type="submit" class="primary">Save session</button>
+          <button type="submit" class="primary" id="sessionSubmitBtn">Save session</button>
+          <button type="button" class="ghost" id="sessionCancelBtn" style="display:none; margin-left:8px;">Cancel edit</button>
         </div>
       </form>
     </div>
 
     <div class="card" style="margin-top:16px;">
-      <div class="toprow"><h3 style="margin:0;">Recent Sessions</h3></div>
+      <div class="toprow"><h3 style="margin:0;">Session Log</h3></div>
       <div id="sessionsTableWrap"></div>
     </div>
   </section>
@@ -286,12 +448,21 @@
           <label>Teacher</label>
           <select id="c_teacher" required></select>
         </div>
+        <div>
+          <label>Grade</label>
+          <input type="text" id="c_grade" placeholder="e.g. Grade 4, AS, O/L">
+        </div>
+        <div>
+          <label>Default planned hours per month</label>
+          <input type="number" id="c_plannedHours" min="0" step="0.5" placeholder="e.g. 8">
+        </div>
         <div class="full">
           <label>Weekly schedule — tick the days this class runs and set its start time</label>
           <div class="schedule-days" id="scheduleDays"></div>
         </div>
         <div class="full">
-          <button type="submit" class="primary">Save class</button>
+          <button type="submit" class="primary" id="classSubmitBtn">Save class</button>
+          <button type="button" class="ghost" id="classCancelBtn" style="display:none; margin-left:8px;">Cancel edit</button>
         </div>
       </form>
     </div>
@@ -319,7 +490,8 @@
           <input type="date" id="a_date" required>
         </div>
         <div class="full">
-          <button type="submit" class="primary">Save admission</button>
+          <button type="submit" class="primary" id="admissionSubmitBtn">Save admission</button>
+          <button type="button" class="ghost" id="admissionCancelBtn" style="display:none; margin-left:8px;">Cancel edit</button>
         </div>
       </form>
     </div>
@@ -333,13 +505,19 @@
   <section class="view" id="view-teachers">
     <div class="card">
       <h3>Add a Teacher</h3>
+      <div class="note">Add a mobile number to enable an automatic SMS whenever a session is logged for this teacher's class. Any common format works — 0771234567, +94771234567, or 94771234567 — leave blank if you don't want SMS alerts for this teacher.</div>
       <form class="entry" id="teacherForm">
         <div>
           <label>Teacher name</label>
           <input type="text" id="t_name" required>
         </div>
+        <div>
+          <label>Mobile number (optional)</label>
+          <input type="tel" id="t_phone" placeholder="0771234567">
+        </div>
         <div class="full">
-          <button type="submit" class="primary">Save teacher</button>
+          <button type="submit" class="primary" id="teacherSubmitBtn">Save teacher</button>
+          <button type="button" class="ghost" id="teacherCancelBtn" style="display:none; margin-left:8px;">Cancel edit</button>
         </div>
       </form>
     </div>
@@ -349,11 +527,57 @@
     </div>
   </section>
 
+  <!-- REPORTS -->
+  <section class="view" id="view-reports">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="toprow">
+        <h3 style="margin:0;">Monthly Teacher Reports</h3>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <input type="month" id="tr_month" style="width:auto;">
+          <button class="ghost" id="tr_lastMonthBtn">Last month</button>
+          <button class="ghost" id="tr_thisMonthBtn">This month</button>
+        </div>
+      </div>
+      <div class="note">One report per teacher for the chosen month: planned vs actual hours, attendance and absences, new admissions and punctuality, with what went well and where to focus. Open a report to read it, add your own comments (or draft them with AI), then press <b>Save as PDF</b> to send it to the teacher.</div>
+      <div id="teacherReportList"></div>
+    </div>
+
+    <div class="card">
+      <div class="toprow">
+        <h3 style="margin:0;">Teacher Report</h3>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="chip">Teacher → Class → Month</span>
+          <button class="primary" id="downloadExcelBtn">Download Excel</button>
+        </div>
+      </div>
+      <div class="note">Click a teacher to see their classes, click a class to see it by month, and click a month to see every logged session in it. "Download Excel" exports every logged session as a flat spreadsheet, one row per session.</div>
+      <div id="reportsWrap"></div>
+    </div>
+  </section>
+
+  <!-- HOURS -->
+  <section class="view" id="view-hours">
+    <div class="card">
+      <div class="toprow">
+        <h3 style="margin:0;">Monthly Hours Progress</h3>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <input type="month" id="hoursMonthPicker">
+          <button class="ghost" id="hoursThisMonthBtn">This month</button>
+        </div>
+      </div>
+      <div class="note">Completed hours are calculated from each session's actual start/finish times, compared against the planned monthly hours set per class (see Classes &amp; Schedule). Ring color reflects pace, not just the final total: <b style="color:var(--brass-dark);">gold</b> means on track or target met, <b style="color:var(--stamp);">red</b> means behind where you'd expect to be by this point in the month.</div>
+      <div id="hoursTrackerWrap"></div>
+    </div>
+  </section>
+
   <!-- SETTINGS -->
   <section class="view" id="view-settings">
     <div class="card">
       <h3>Google Calendar Connection</h3>
       <div class="note">If you're viewing this dashboard at its own server address, this is already connected automatically. Only fill this in if you're hosting the dashboard page somewhere separate from the server.</div>
+      <a href="../" target="_blank" rel="noopener">
+        <button type="button" class="ghost" style="margin-bottom:14px;">Open Calendar Bridge Status ↗</button>
+      </a>
       <form class="entry" id="settingsForm">
         <div class="full">
           <label>Calendar bridge URL</label>
@@ -366,8 +590,115 @@
       </form>
       <div id="connectionStatus" style="margin-top:12px; font-size:13px;"></div>
     </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h3>SMS Notifications</h3>
+      <div class="note">Every session-logged SMS also gets sent to this number, in addition to the teacher's own. Leave blank to disable — this is stored on the server, so it applies for everyone using this dashboard, not just this device.</div>
+      <form class="entry" id="orgSettingsForm">
+        <div>
+          <label>Operations Manager mobile number</label>
+          <input type="tel" id="org_managerPhone" placeholder="0771234567">
+        </div>
+        <div class="full">
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+      <div id="orgSettingsStatus" style="margin-top:12px; font-size:13px;"></div>
+    </div>
   </section>
 
+  <!-- USERS (admin only) -->
+  <section class="view" id="view-users">
+    <div class="card">
+      <h3>Add a Login</h3>
+      <div class="note">Anyone added here can log into this dashboard. "Admin" can manage users, the Operations Manager number, and everything else. "Staff" can log sessions and view reports, but can't manage users or organization-wide settings.</div>
+      <form class="entry" id="userForm">
+        <div>
+          <label>Username</label>
+          <input type="text" id="u_username" autocomplete="off" required>
+        </div>
+        <div>
+          <label>Display name</label>
+          <input type="text" id="u_name" autocomplete="off">
+        </div>
+        <div>
+          <label id="u_passwordLabel">Password</label>
+          <input type="password" id="u_password" autocomplete="new-password" required>
+        </div>
+        <div>
+          <label>Role</label>
+          <select id="u_role">
+            <option value="staff">Staff</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="full">
+          <button type="submit" class="primary" id="userSubmitBtn">Create login</button>
+          <button type="button" class="ghost" id="userCancelBtn" style="display:none; margin-left:8px;">Cancel edit</button>
+        </div>
+      </form>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h3>All Logins</h3>
+      <div id="usersTableWrap"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- SMS confirmation popup, shown after saving a new session -->
+<div id="smsModalOverlay" style="display:none; position:fixed; inset:0; background:rgba(10,21,48,0.7); z-index:1000; align-items:center; justify-content:center; padding:16px;">
+  <div class="card" style="max-width:440px; width:100%;">
+    <h3 style="margin-top:0;">Session Saved — Send SMS?</h3>
+    <div id="smsModalSummary" style="font-size:13px; line-height:1.6; margin-bottom:14px;"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+      <button class="ghost" id="smsModalPrintBtn">Print Slip</button>
+      <button class="ghost" id="smsModalSkipBtn">Skip</button>
+      <button class="primary" id="smsModalSendBtn">Send SMS</button>
+    </div>
+    <div id="smsModalStatus" style="margin-top:12px; font-size:12.5px;"></div>
+  </div>
+</div>
+
+<!-- Monthly teacher report preview. "Save as PDF" prints only this (see the printing-report rules). -->
+<div id="reportOverlay">
+  <div class="rp-toolbar">
+    <div class="rp-actions">
+      <button type="button" class="primary" id="rpPrintBtn">Save as PDF</button>
+      <button type="button" class="ghost" id="rpAiBtn">Draft comments with AI</button>
+    </div>
+    <button type="button" class="ghost" id="rpCloseBtn">Close</button>
+    <div class="rp-status" id="rpStatus"></div>
+  </div>
+  <div class="rp-paper" id="rpPaper"></div>
+</div>
+
+<!-- Review step shown after pressing Save on a NEW session; nothing is saved until Confirm -->
+<div id="sessionReviewOverlay" style="display:none; position:fixed; inset:0; background:rgba(10,21,48,0.7); z-index:1000; align-items:center; justify-content:center; padding:16px;">
+  <div class="card" style="max-width:460px; width:100%; max-height:92vh; overflow:auto;">
+    <h3 style="margin-top:0;">Review before saving</h3>
+    <div id="sessionReviewBody"></div>
+    <div id="sessionReviewStatus" style="margin-top:10px; font-size:12.5px;"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap;">
+      <button type="button" class="ghost" id="sessionReviewBackBtn">Go back &amp; edit</button>
+      <button type="button" class="primary" id="sessionReviewConfirmBtn">Confirm &amp; save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Planned hours per class per month editor -->
+<div id="plannedHoursModalOverlay" style="display:none; position:fixed; inset:0; background:rgba(10,21,48,0.7); z-index:1000; align-items:center; justify-content:center; padding:16px;">
+  <div class="card" style="max-width:340px; width:100%;">
+    <h3 style="margin-top:0;">Set Planned Hours</h3>
+    <div id="plannedHoursModalInfo" style="font-size:13px; color:var(--ink-soft); margin-bottom:12px;"></div>
+    <label>Planned hours for this month</label>
+    <input type="number" id="plannedHoursModalInput" min="0" step="0.5" style="margin-bottom:14px;">
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="ghost" id="plannedHoursModalCancelBtn">Cancel</button>
+      <button class="primary" id="plannedHoursModalSaveBtn">Save</button>
+    </div>
+    <div id="plannedHoursModalStatus" style="margin-top:10px; font-size:12px;"></div>
+  </div>
 </div>
 
 <script>
@@ -378,12 +709,88 @@ let teachers = [];
 let classes = [];
 let sessions = [];
 let admissions = [];
+let users = [];
+let plannedHoursOverrides = []; // per-class, per-month planned hours overrides
 let settings = { backendUrl: '' };
+let currentUser = null; // { username, name, role }
 let attendanceChart, admissionsChart;
-let currentExpected = { value: null, source: null }; // source: 'calendar' | 'manual'
+let currentExpected = { value: null, source: null, finish: null }; // source: 'calendar' | 'manual'
 
 const todayLabel = document.getElementById('todayLabel');
 todayLabel.textContent = new Date().toLocaleDateString(undefined,{weekday:'long', year:'numeric', month:'long', day:'numeric'});
+
+// ---------- Pagination ----------
+// Shared pager for the long data lists. Pages are cut client-side from the
+// data already loaded, so each list keeps its own page number and size.
+const PAGE_SIZES = [10, 25, 50, 100];
+const pagerDefaults = { teachers:10, classes:10, users:10, admissions:25, sessions:25 };
+const pagerState = {};
+const pagerRenderers = {
+  teachers:   ()=>renderTeachersTable(),
+  classes:    ()=>renderClassesTable(),
+  admissions: ()=>renderAdmissionsTable(),
+  sessions:   ()=>renderSessionsTable(),
+  users:      ()=>renderUsersTable()
+};
+
+function getPager(key){
+  if(!pagerState[key]) pagerState[key] = { page:1, size: pagerDefaults[key] || 25 };
+  return pagerState[key];
+}
+
+// Returns the rows for the current page plus the info the pager needs.
+// The page number is clamped, so deleting the last row on a page (or
+// setting page = Infinity to jump to the end) always lands somewhere valid.
+function paginate(items, key){
+  const st = getPager(key);
+  const total = items.length;
+  const pages = Math.max(1, Math.ceil(total / st.size));
+  st.page = Math.min(Math.max(1, st.page), pages);
+  const start = (st.page - 1) * st.size;
+  return { rows: items.slice(start, start + st.size), total, pages, page: st.page, size: st.size, start };
+}
+
+function pageWindow(page, pages){
+  const nums = [...new Set([1, pages, page-1, page, page+1])]
+    .filter(n => n >= 1 && n <= pages)
+    .sort((a,b) => a-b);
+  const out = [];
+  nums.forEach((n,i)=>{ if(i > 0 && n - nums[i-1] > 1) out.push('…'); out.push(n); });
+  return out;
+}
+
+function pagerHtml(key, p){
+  if(p.total <= PAGE_SIZES[0]) return ''; // too short to need paging
+  const from = p.start + 1;
+  const to = Math.min(p.start + p.size, p.total);
+  const btn = (label, n, o={}) =>
+    `<button type="button" class="ghost pager-btn${o.active ? ' active' : ''}" ${o.disabled ? 'disabled' : ''} onclick="gotoPage('${key}',${n})">${label}</button>`;
+  const nums = pageWindow(p.page, p.pages)
+    .map(n => n === '…' ? '<span class="pager-gap">…</span>' : btn(n, n, { active: n === p.page }))
+    .join('');
+  const sizes = PAGE_SIZES
+    .map(sz => `<option value="${sz}"${sz === p.size ? ' selected' : ''}>${sz} / page</option>`)
+    .join('');
+  return `<div class="pager">
+    <span class="pager-info">Showing ${from}–${to} of ${p.total}</span>
+    <div class="pager-controls">
+      ${btn('‹ Prev', p.page - 1, { disabled: p.page <= 1 })}
+      ${nums}
+      ${btn('Next ›', p.page + 1, { disabled: p.page >= p.pages })}
+      <select class="pager-size" onchange="setPageSize('${key}', this.value)">${sizes}</select>
+    </div>
+  </div>`;
+}
+
+function gotoPage(key, n){ getPager(key).page = n; pagerRenderers[key](); }
+function setPageSize(key, size){
+  const st = getPager(key);
+  st.size = parseInt(size, 10) || st.size;
+  st.page = 1;
+  pagerRenderers[key]();
+}
+window.gotoPage = gotoPage;
+window.setPageSize = setPageSize;
 
 // ---------- Storage helpers ----------
 // All business data (teachers, classes, sessions, admissions) lives on
@@ -408,11 +815,20 @@ function apiBase(){
   return getBackendUrl().replace(/\/$/,'');
 }
 
+function handleAuthFailure(status){
+  if(status === 401){
+    window.location.href = '/login';
+    return true;
+  }
+  return false;
+}
+
 async function apiGet(collection){
   const base = apiBase();
   if(!base) return [];
   try{
     const res = await fetch(`${base}/api/${collection}`);
+    if(handleAuthFailure(res.status)) return [];
     if(!res.ok) return [];
     return await res.json();
   }catch(e){
@@ -428,6 +844,7 @@ async function apiAdd(collection, item){
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify(item)
   });
+  if(handleAuthFailure(res.status)) throw new Error('not_authenticated');
   if(!res.ok) throw new Error('save_failed');
   return await res.json();
 }
@@ -435,17 +852,184 @@ async function apiDelete(collection, id){
   const base = apiBase();
   if(!base) throw new Error('no_backend');
   const res = await fetch(`${base}/api/${collection}/${id}`, { method:'DELETE' });
+  if(handleAuthFailure(res.status)) throw new Error('not_authenticated');
   if(!res.ok) throw new Error('delete_failed');
 }
+async function apiUpdate(collection, id, item){
+  const base = apiBase();
+  if(!base) throw new Error('no_backend');
+  const res = await fetch(`${base}/api/${collection}/${id}`, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(item)
+  });
+  if(handleAuthFailure(res.status)) throw new Error('not_authenticated');
+  if(!res.ok) throw new Error('update_failed');
+  return await res.json();
+}
+
+// ---------- Current user / auth ----------
+async function loadCurrentUser(){
+  const base = apiBase();
+  if(!base) return;
+  try{
+    const res = await fetch(`${base}/api/me`);
+    if(res.status === 401){
+      window.location.href = '/login';
+      return;
+    }
+    if(res.ok){
+      currentUser = await res.json();
+      document.getElementById('currentUserLabel').textContent = `${currentUser.name} · ${currentUser.role}`;
+      if(currentUser.role === 'admin'){
+        document.getElementById('usersTabBtn').style.display = '';
+      }else{
+        // Only admins can change org-wide settings like the manager's number.
+        const orgForm = document.getElementById('orgSettingsForm');
+        orgForm.querySelector('input').disabled = true;
+        orgForm.querySelector('button[type="submit"]').disabled = true;
+        orgForm.insertAdjacentHTML('beforeend', '<div class="full" style="font-size:12px; color:var(--ink-soft);">Only admins can change this.</div>');
+      }
+    }
+  }catch(e){
+    console.warn('Could not load current user:', e);
+  }
+}
+
+document.getElementById('logoutBtn').addEventListener('click', async ()=>{
+  try{ await fetch(`${apiBase()}/api/logout`, { method:'POST' }); }catch(e){}
+  window.location.href = '/login';
+});
+
+// ---------- Users (admin only) ----------
+async function loadUsers(){
+  const base = apiBase();
+  if(!base || !currentUser || currentUser.role !== 'admin') return [];
+  try{
+    const res = await fetch(`${base}/api/users`);
+    if(!res.ok) return [];
+    return await res.json();
+  }catch(e){ return []; }
+}
+
+function renderUsersTable(){
+  const wrap = document.getElementById('usersTableWrap');
+  if(!users.length){ wrap.innerHTML = '<div class="empty">No logins yet.</div>'; return; }
+  const pg = paginate(users, 'users');
+  wrap.innerHTML = `<table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th></th></tr></thead><tbody>
+    ${pg.rows.map(u=>`<tr>
+      <td class="txt">${u.username}</td>
+      <td class="txt">${u.name || ''}</td>
+      <td class="txt">${u.role}</td>
+      <td><button class="ghost" onclick="editUser('${u.id}')" style="margin-right:6px;">Edit</button><button class="ghost danger" onclick="deleteUser('${u.id}')">Remove</button></td>
+    </tr>`).join('')}
+  </tbody></table>${pagerHtml('users', pg)}`;
+}
+
+async function deleteUser(id){
+  if(!confirm('Remove this login? They will no longer be able to sign in.')) return;
+  try{
+    const res = await fetch(`${apiBase()}/api/users/${id}`, { method:'DELETE' });
+    if(res.status === 400){
+      alert("Can't remove the last remaining admin account.");
+      return;
+    }
+    if(!res.ok) throw new Error('delete_failed');
+    users = await loadUsers();
+    renderUsersTable();
+  }catch(e){
+    alert('Could not remove that login — check your connection.');
+  }
+}
+window.deleteUser = deleteUser;
+
+let editingUserId = null;
+
+document.getElementById('userForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  if(!requireBackend()) return;
+  const password = document.getElementById('u_password').value;
+
+  try{
+    if(editingUserId){
+      const payload = {
+        name: document.getElementById('u_name').value.trim(),
+        role: document.getElementById('u_role').value
+      };
+      if(password) payload.password = password; // only change password if a new one was typed
+      const res = await fetch(`${apiBase()}/api/users/${editingUserId}`, {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if(res.status === 400){
+        alert("Can't demote the last remaining admin to staff.");
+        return;
+      }
+      if(!res.ok) throw new Error('update_failed');
+      cancelUserEdit();
+    }else{
+      const res = await fetch(`${apiBase()}/api/users`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          username: document.getElementById('u_username').value.trim(),
+          password,
+          name: document.getElementById('u_name').value.trim(),
+          role: document.getElementById('u_role').value
+        })
+      });
+      if(res.status === 409){
+        alert('That username is already taken.');
+        return;
+      }
+      if(!res.ok) throw new Error('save_failed');
+      e.target.reset();
+      getPager('users').page = Infinity; // new login lands at the end
+    }
+    users = await loadUsers();
+    renderUsersTable();
+  }catch(e){
+    alert('Could not save that login — check your connection.');
+  }
+});
+
+function editUser(id){
+  const u = users.find(x=>x.id===id);
+  if(!u) return;
+  editingUserId = id;
+  document.getElementById('u_username').value = u.username || '';
+  document.getElementById('u_username').disabled = true;
+  document.getElementById('u_name').value = u.name || '';
+  document.getElementById('u_password').value = '';
+  document.getElementById('u_password').required = false;
+  document.getElementById('u_passwordLabel').textContent = 'New password (leave blank to keep unchanged)';
+  document.getElementById('u_role').value = u.role || 'staff';
+  document.getElementById('userSubmitBtn').textContent = 'Save changes';
+  document.getElementById('userCancelBtn').style.display = '';
+  document.getElementById('u_username').scrollIntoView({behavior:'smooth', block:'center'});
+}
+window.editUser = editUser;
+
+function cancelUserEdit(){
+  editingUserId = null;
+  document.getElementById('userForm').reset();
+  document.getElementById('u_username').disabled = false;
+  document.getElementById('u_password').required = true;
+  document.getElementById('u_passwordLabel').textContent = 'Password';
+  document.getElementById('userSubmitBtn').textContent = 'Create login';
+  document.getElementById('userCancelBtn').style.display = 'none';
+}
+document.getElementById('userCancelBtn').addEventListener('click', cancelUserEdit);
 
 async function loadAll(){
   settings.backendUrl = getBackendUrl();
   if(!settings.backendUrl){
-    teachers = []; classes = []; sessions = []; admissions = [];
+    teachers = []; classes = []; sessions = []; admissions = []; plannedHoursOverrides = [];
     return;
   }
-  [teachers, classes, sessions, admissions] = await Promise.all([
-    apiGet('teachers'), apiGet('classes'), apiGet('sessions'), apiGet('admissions')
+  [teachers, classes, sessions, admissions, plannedHoursOverrides] = await Promise.all([
+    apiGet('teachers'), apiGet('classes'), apiGet('sessions'), apiGet('admissions'), apiGet('planned-hours')
   ]);
 }
 
@@ -460,6 +1044,9 @@ document.getElementById('tabs').addEventListener('click', (e)=>{
   document.querySelectorAll('section.view').forEach(s=>s.classList.remove('active'));
   document.getElementById('view-'+btn.dataset.view).classList.add('active');
   if(btn.dataset.view === 'dashboard') renderDashboard();
+  if(btn.dataset.view === 'reports') renderReports();
+  if(btn.dataset.view === 'hours') renderHoursTracker();
+  if(btn.dataset.view === 'users') renderUsersTable();
 });
 
 // ---------- Init forms ----------
@@ -502,6 +1089,17 @@ function toHHMM(isoOrDateStr){
   return d.toTimeString().slice(0,5);
 }
 
+function normalizeText(s){
+  if(!s) return '';
+  return s
+    // Treat any dash-like character (en dash, em dash, minus sign, etc.)
+    // the same as a plain hyphen — autocorrect on phones/Macs often swaps
+    // a typed "-" for one of these look-alikes.
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function fetchCalendarScheduleFor(dateVal){
   if(!settings.backendUrl) return null;
   try{
@@ -519,30 +1117,42 @@ async function updateExpectedStart(){
   const cls = classes.find(c=>c.id === document.getElementById('s_class').value);
   const dateVal = document.getElementById('s_date').value;
   const field = document.getElementById('s_expected');
-  currentExpected = { value: null, source: null };
+  currentExpected = { value: null, source: null, finish: null };
   if(!cls || !dateVal){ field.value=''; return; }
 
   field.value = 'Checking calendar…';
   const events = await fetchCalendarScheduleFor(dateVal);
 
   if(events){
-    const match = events.find(ev => ev.title && ev.title.toLowerCase().includes(cls.name.toLowerCase()));
+    // Match by PREFIX rather than assuming every event has a trailing
+    // "- room" segment to strip. This works whether the event has a
+    // room ("AS Math - Ph/On - Alpha"), no room at all ("AS Math -
+    // Ph/On/"), or extra trailing text/typos — as long as the class
+    // name is the start of the event title.
+    const wanted = normalizeText(cls.name).toLowerCase();
+    const match = events.find(ev => normalizeText(ev.title).toLowerCase().startsWith(wanted));
+    if(!match){
+      console.log('No calendar match. Looking for class name (as stored):', JSON.stringify(wanted));
+      console.log('Available events today:', events.map(ev => JSON.stringify(normalizeText(ev.title))));
+    }
     if(match){
       const hhmm = toHHMM(match.start);
       if(hhmm){
-        currentExpected = { value: hhmm, source: 'calendar' };
+        currentExpected = { value: hhmm, source: 'calendar', finish: toHHMM(match.end) };
         field.value = `${hhmm}  (from Google Calendar: "${match.title}")`;
         return;
       }
     }
   }
 
-  // Fall back to the manually-set weekly schedule.
+  // Fall back to the manually-set weekly schedule. No expected finish
+  // time is available here (only a start time is stored per weekday),
+  // so overtime warnings only apply to calendar-matched sessions.
   const dow = new Date(dateVal+'T00:00:00').getDay();
   const dayKey = Object.keys(DAY_INDEX).find(k=>DAY_INDEX[k]===dow);
   const t = cls.schedule && cls.schedule[dayKey];
   if(t){
-    currentExpected = { value: t, source: 'manual' };
+    currentExpected = { value: t, source: 'manual', finish: null };
     field.value = `${t}  (from manual weekly schedule${settings.backendUrl ? ' — no matching calendar event found' : ''})`;
   }else{
     field.value = 'Not scheduled this day';
@@ -579,7 +1189,40 @@ document.getElementById('testConnectionBtn').addEventListener('click', async ()=
   }
 });
 
+// ---------- Organization settings (manager phone, etc.) — shared server-side ----------
+async function loadOrgSettings(){
+  const base = apiBase();
+  if(!base) return;
+  try{
+    const res = await fetch(`${base}/api/settings`);
+    if(!res.ok) return;
+    const data = await res.json();
+    document.getElementById('org_managerPhone').value = data.managerPhone || '';
+  }catch(e){
+    console.warn('Could not load organization settings:', e);
+  }
+}
+
+document.getElementById('orgSettingsForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const status = document.getElementById('orgSettingsStatus');
+  if(!requireBackend()) return;
+  try{
+    const res = await fetch(`${apiBase()}/api/settings`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ managerPhone: document.getElementById('org_managerPhone').value.trim() })
+    });
+    if(!res.ok) throw new Error('save_failed');
+    status.innerHTML = '<span style="color:var(--brass-dark);">Saved.</span>';
+  }catch(e){
+    status.innerHTML = '<span style="color:var(--stamp);">Could not save — check your connection to the server.</span>';
+  }
+});
+
 // ---------- Class form ----------
+let editingClassId = null;
+
 document.getElementById('classForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!requireBackend()) return;
@@ -590,56 +1233,168 @@ document.getElementById('classForm').addEventListener('submit', async (e)=>{
       if(t) schedule[cb.dataset.day] = t;
     }
   });
-  const item = await apiAdd('classes', {
+  const payload = {
     name: document.getElementById('c_name').value.trim(),
     subject: document.getElementById('c_subject').value.trim(),
     teacherId: document.getElementById('c_teacher').value,
+    grade: document.getElementById('c_grade').value.trim(),
+    plannedMonthlyHours: parseFloat(document.getElementById('c_plannedHours').value) || 0,
     schedule
-  });
-  classes.push(item);
-  e.target.reset();
-  initScheduleDaysInput();
+  };
+  if(editingClassId){
+    const updated = await apiUpdate('classes', editingClassId, payload);
+    const idx = classes.findIndex(c=>c.id===editingClassId);
+    if(idx>-1) classes[idx] = updated;
+    cancelClassEdit();
+  }else{
+    const item = await apiAdd('classes', payload);
+    classes.push(item);
+    getPager('classes').page = Infinity; // new class lands at the end
+    e.target.reset();
+    initScheduleDaysInput();
+  }
   populateClassSelects();
   renderClassesTable();
 });
 
+function editClass(id){
+  const c = classes.find(x=>x.id===id);
+  if(!c) return;
+  editingClassId = id;
+  document.getElementById('c_name').value = c.name || '';
+  document.getElementById('c_subject').value = c.subject || '';
+  document.getElementById('c_teacher').value = c.teacherId || '';
+  document.getElementById('c_grade').value = c.grade || '';
+  document.getElementById('c_plannedHours').value = c.plannedMonthlyHours || '';
+  document.querySelectorAll('.dayCheck').forEach(cb=>{
+    const t = document.querySelector(`.dayTime[data-day="${cb.dataset.day}"]`);
+    const scheduled = c.schedule && c.schedule[cb.dataset.day];
+    cb.checked = !!scheduled;
+    t.disabled = !scheduled;
+    t.value = scheduled || '';
+  });
+  document.getElementById('classSubmitBtn').textContent = 'Save changes';
+  document.getElementById('classCancelBtn').style.display = '';
+  document.getElementById('c_name').scrollIntoView({behavior:'smooth', block:'center'});
+}
+window.editClass = editClass;
+
+function cancelClassEdit(){
+  editingClassId = null;
+  document.getElementById('classForm').reset();
+  initScheduleDaysInput();
+  document.getElementById('classSubmitBtn').textContent = 'Save class';
+  document.getElementById('classCancelBtn').style.display = 'none';
+}
+document.getElementById('classCancelBtn').addEventListener('click', cancelClassEdit);
+
 // ---------- Teacher form ----------
+let editingTeacherId = null;
+
 document.getElementById('teacherForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!requireBackend()) return;
-  const item = await apiAdd('teachers', { name: document.getElementById('t_name').value.trim() });
-  teachers.push(item);
-  e.target.reset();
+  const payload = {
+    name: document.getElementById('t_name').value.trim(),
+    phone: document.getElementById('t_phone').value.trim()
+  };
+  if(editingTeacherId){
+    const updated = await apiUpdate('teachers', editingTeacherId, payload);
+    const idx = teachers.findIndex(t=>t.id===editingTeacherId);
+    if(idx>-1) teachers[idx] = updated;
+    cancelTeacherEdit();
+  }else{
+    const item = await apiAdd('teachers', payload);
+    teachers.push(item);
+    getPager('teachers').page = Infinity; // new teacher lands at the end
+    e.target.reset();
+  }
   populateTeacherSelect();
   renderTeachersTable();
 });
 
+function editTeacher(id){
+  const t = teachers.find(x=>x.id===id);
+  if(!t) return;
+  editingTeacherId = id;
+  document.getElementById('t_name').value = t.name || '';
+  document.getElementById('t_phone').value = t.phone || '';
+  document.getElementById('teacherSubmitBtn').textContent = 'Save changes';
+  document.getElementById('teacherCancelBtn').style.display = '';
+  document.getElementById('t_name').scrollIntoView({behavior:'smooth', block:'center'});
+}
+window.editTeacher = editTeacher;
+
+function cancelTeacherEdit(){
+  editingTeacherId = null;
+  document.getElementById('teacherForm').reset();
+  document.getElementById('teacherSubmitBtn').textContent = 'Save teacher';
+  document.getElementById('teacherCancelBtn').style.display = 'none';
+}
+document.getElementById('teacherCancelBtn').addEventListener('click', cancelTeacherEdit);
+
 // ---------- Admission form ----------
+let editingAdmissionId = null;
+
 document.getElementById('admissionForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!requireBackend()) return;
-  const item = await apiAdd('admissions', {
+  const payload = {
     name: document.getElementById('a_name').value.trim(),
     classId: document.getElementById('a_class').value,
     date: document.getElementById('a_date').value
-  });
-  admissions.push(item);
-  e.target.reset();
-  document.getElementById('a_date').valueAsDate = new Date();
+  };
+  if(editingAdmissionId){
+    const updated = await apiUpdate('admissions', editingAdmissionId, payload);
+    const idx = admissions.findIndex(a=>a.id===editingAdmissionId);
+    if(idx>-1) admissions[idx] = updated;
+    cancelAdmissionEdit();
+  }else{
+    const item = await apiAdd('admissions', payload);
+    admissions.push(item);
+    getPager('admissions').page = 1; // newest first
+    e.target.reset();
+    document.getElementById('a_date').valueAsDate = new Date();
+  }
   renderAdmissionsTable();
 });
 
+function editAdmission(id){
+  const a = admissions.find(x=>x.id===id);
+  if(!a) return;
+  editingAdmissionId = id;
+  document.getElementById('a_name').value = a.name || '';
+  document.getElementById('a_class').value = a.classId || '';
+  document.getElementById('a_date').value = a.date || '';
+  document.getElementById('admissionSubmitBtn').textContent = 'Save changes';
+  document.getElementById('admissionCancelBtn').style.display = '';
+  document.getElementById('a_name').scrollIntoView({behavior:'smooth', block:'center'});
+}
+window.editAdmission = editAdmission;
+
+function cancelAdmissionEdit(){
+  editingAdmissionId = null;
+  document.getElementById('admissionForm').reset();
+  document.getElementById('a_date').valueAsDate = new Date();
+  document.getElementById('admissionSubmitBtn').textContent = 'Save admission';
+  document.getElementById('admissionCancelBtn').style.display = 'none';
+}
+document.getElementById('admissionCancelBtn').addEventListener('click', cancelAdmissionEdit);
+
 // ---------- Session form ----------
+let editingSessionId = null;
+
 document.getElementById('sessionForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   if(!requireBackend()) return;
   const cls = classes.find(c=>c.id === document.getElementById('s_class').value);
   const dateVal = document.getElementById('s_date').value;
 
-  const item = await apiAdd('sessions', {
+  const payload = {
     classId: cls ? cls.id : null,
     date: dateVal,
     expectedStart: currentExpected.value || null,
+    expectedFinish: currentExpected.finish || null,
     expectedSource: currentExpected.source || null,
     actualStart: document.getElementById('s_actualStart').value,
     actualFinish: document.getElementById('s_actualFinish').value,
@@ -647,14 +1402,337 @@ document.getElementById('sessionForm').addEventListener('submit', async (e)=>{
     online: parseInt(document.getElementById('s_online').value)||0,
     absent: parseInt(document.getElementById('s_absent').value)||0,
     notes: document.getElementById('s_notes').value.trim()
-  });
-  sessions.push(item);
-  e.target.reset();
-  document.getElementById('s_date').valueAsDate = new Date();
-  document.getElementById('s_expected').value='';
-  currentExpected = { value: null, source: null };
-  renderSessionsTable();
+  };
+
+  if(editingSessionId){
+    // Editing does NOT re-send the SMS — only a brand new session does.
+    const updated = await apiUpdate('sessions', editingSessionId, payload);
+    const idx = sessions.findIndex(s=>s.id===editingSessionId);
+    if(idx>-1) sessions[idx] = updated;
+    cancelSessionEdit();
+    renderSessionsTable();
+  }else{
+    // New session: show a review step first. Nothing is saved until the
+    // person presses "Confirm & save"; "Go back & edit" leaves the form as is.
+    openSessionReview(payload);
+  }
 });
+
+// ---------- Review before saving a new session ----------
+let pendingReviewPayload = null;
+let reviewSaving = false;
+const REVIEW_LATE_THRESHOLD_MIN = 5; // same threshold the SMS uses for its warnings
+
+function escapeHtml(v){
+  return String(v ?? '').replace(/[&<>"']/g, ch => (
+    {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]
+  ));
+}
+
+function localDateString(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// Things that look like typos (check) and facts worth knowing before the
+// teacher is texted about them (info). None of these block saving.
+function sessionReviewFlags(p){
+  const check = [], info = [];
+  const length = minutesDiff(p.actualStart, p.actualFinish);
+
+  if(length !== null && length <= 0){
+    check.push('The finish time is not after the start time. Please double-check both times.');
+  }else if(length !== null && length > 240){
+    check.push(`This session is ${(length/60).toFixed(1)} hours long. Is that right?`);
+  }else if(length !== null && length < 15){
+    check.push(`This session is only ${length} minutes long. Is that right?`);
+  }
+  if(p.date !== localDateString()){
+    check.push(`The date is ${p.date}, which is not today.`);
+  }
+  if(p.physical + p.online + p.absent === 0){
+    check.push('Physical, online and absent are all 0.');
+  }
+  if(!p.expectedStart){
+    info.push('No scheduled time was found for this class on this date, so punctuality will not be tracked for this session.');
+  }
+
+  const late = minutesDiff(p.expectedStart, p.actualStart);
+  const over = minutesDiff(p.expectedFinish, p.actualFinish);
+  if(late !== null && late > REVIEW_LATE_THRESHOLD_MIN) info.push(`Started ${late} min late. The SMS will include a late-start warning.`);
+  if(over !== null && over > REVIEW_LATE_THRESHOLD_MIN) info.push(`Ran ${over} min over the scheduled end. The SMS will include an overtime warning.`);
+  return { check, info };
+}
+
+function openSessionReview(payload){
+  pendingReviewPayload = payload;
+  const cls = classes.find(c=>c.id === payload.classId);
+  const rows = [
+    ['Class', cls ? cls.name : '—'],
+    ['Teacher', cls ? teacherName(cls.teacherId) : '—'],
+    ['Date', payload.date],
+    ['Expected start', payload.expectedStart || '—'],
+    ['Actual start', payload.actualStart],
+    ['Actual finish', payload.actualFinish],
+    ['Physical', payload.physical],
+    ['Online', payload.online],
+    ['Absent', payload.absent]
+  ];
+  if(payload.notes) rows.push(['Notes', payload.notes]);
+
+  const { check, info } = sessionReviewFlags(payload);
+  const flagsHtml = (check.length || info.length)
+    ? `<div class="review-flags">
+        ${check.map(t=>`<div class="review-flag check"><b>Please check:</b> ${escapeHtml(t)}</div>`).join('')}
+        ${info.map(t=>`<div class="review-flag info">${escapeHtml(t)}</div>`).join('')}
+      </div>`
+    : '';
+
+  document.getElementById('sessionReviewBody').innerHTML =
+    rows.map(([k,v])=>`<div class="review-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(v)}</span></div>`).join('') + flagsHtml;
+  document.getElementById('sessionReviewStatus').textContent = '';
+  setReviewBusy(false);
+  document.getElementById('sessionReviewOverlay').style.display = 'flex';
+  // Focus "Go back" rather than "Confirm", so pressing Enter twice in a row
+  // can never save something the person hasn't actually read.
+  document.getElementById('sessionReviewBackBtn').focus();
+}
+
+function setReviewBusy(busy){
+  reviewSaving = busy;
+  document.getElementById('sessionReviewConfirmBtn').disabled = busy;
+  document.getElementById('sessionReviewBackBtn').disabled = busy;
+  document.getElementById('sessionReviewConfirmBtn').textContent = busy ? 'Saving…' : 'Confirm & save';
+}
+
+function closeSessionReview(){
+  document.getElementById('sessionReviewOverlay').style.display = 'none';
+  pendingReviewPayload = null;
+}
+
+async function confirmSessionReview(){
+  if(!pendingReviewPayload || reviewSaving) return;
+  const status = document.getElementById('sessionReviewStatus');
+  setReviewBusy(true);
+  try{
+    const item = await apiAdd('sessions', pendingReviewPayload);
+    sessions.push(item);
+    getPager('sessions').page = 1; // newest first
+    closeSessionReview();
+    document.getElementById('sessionForm').reset();
+    document.getElementById('s_date').valueAsDate = new Date();
+    document.getElementById('s_expected').value = '';
+    currentExpected = { value: null, source: null, finish: null };
+    renderSessionsTable();
+    showSmsModalForSession(item);
+  }catch(err){
+    // The form still holds everything they typed, so nothing is lost.
+    console.error(err);
+    status.innerHTML = '<span style="color:var(--stamp);">Could not save. Your entries are still in the form. Check your connection and try again.</span>';
+    setReviewBusy(false);
+  }
+}
+
+document.getElementById('sessionReviewBackBtn').addEventListener('click', closeSessionReview);
+document.getElementById('sessionReviewConfirmBtn').addEventListener('click', confirmSessionReview);
+
+// ---------- SMS confirmation popup ----------
+let pendingSmsSessionId = null;
+let pendingSmsSession = null; // full session record, used for the structured print slip
+let pendingSmsText = '';
+
+async function showSmsModalForSession(session){
+  pendingSmsSessionId = session.id;
+  pendingSmsSession = session;
+  pendingSmsText = '';
+  const summary = document.getElementById('smsModalSummary');
+  const sendBtn = document.getElementById('smsModalSendBtn');
+  const status = document.getElementById('smsModalStatus');
+  status.textContent = '';
+  sendBtn.disabled = true;
+  sendBtn.textContent = 'Send SMS';
+  summary.textContent = 'Loading preview…';
+  document.getElementById('smsModalOverlay').style.display = 'flex';
+
+  try{
+    const res = await fetch(`${apiBase()}/api/sessions/${session.id}/sms-preview`);
+    if(!res.ok){
+      summary.textContent = 'Could not load a message preview for this session.';
+      return;
+    }
+    const data = await res.json();
+    pendingSmsText = data.text;
+    const recipientsLine = data.recipients.length
+      ? `Will send to: ${data.recipients.map(r=>r.label).join(', ')}`
+      : 'No phone numbers on file for this teacher or the Operations Manager — nothing to send.';
+
+    summary.innerHTML = `
+      <div style="white-space:pre-wrap; font-family:var(--font-mono); font-size:12.5px; background:var(--paper-dark); padding:10px; border-radius:4px; margin-bottom:10px; border:1px solid var(--line);">${data.text}</div>
+      <div style="font-size:12px; color:var(--ink-soft);">${recipientsLine}</div>
+      ${!data.smsConfigured ? '<div style="font-size:12px; color:var(--stamp); margin-top:6px;">SMS sending isn\'t configured on this environment.</div>' : ''}
+    `;
+    sendBtn.disabled = data.recipients.length === 0 || !data.smsConfigured;
+  }catch(e){
+    summary.textContent = 'Could not load a message preview — check your connection.';
+  }
+}
+
+// Formatted for an 80mm auto-cut thermal printer: fixed-width rows (not
+// a raw text dump), and generous blank feed at the bottom so the
+// auto-cutter lands below the last printed line instead of through it.
+function printSlip(){
+  const s = pendingSmsSession;
+  if(!s) return;
+
+  const cls = classes.find(c=>c.id===s.classId);
+  const clsName = cls ? cls.name : '—';
+  const teacherNm = cls ? teacherName(cls.teacherId) : '—';
+  const lateMin = minutesDiff(s.expectedStart, s.actualStart);
+  const overMin = minutesDiff(s.expectedFinish, s.actualFinish);
+
+  const rows = [
+    ['Class', clsName],
+    ['Teacher', teacherNm],
+    ['Date', s.date],
+    ['Expected Start', s.expectedStart || '-'],
+    ['Actual Start', s.actualStart],
+    ['Actual Finish', s.actualFinish],
+    ['Physical', String(s.physical)],
+    ['Online', String(s.online)],
+    ['Absent', String(s.absent)]
+  ];
+  const rowsHtml = rows.map(([k,v])=>
+    `<div class="row"><span>${k}</span><span>${v}</span></div>`
+  ).join('');
+
+  let warnings = [];
+  if(lateMin!==null && lateMin>5) warnings.push(`STARTED ${lateMin} MIN LATE`);
+  if(overMin!==null && overMin>5) warnings.push(`RAN ${overMin} MIN OVER`);
+  const warnHtml = warnings.length
+    ? `<hr>${warnings.map(w=>`<div class="warn">** ${w} **</div>`).join('')}`
+    : '';
+
+  const notesHtml = s.notes
+    ? `<hr><div class="notes-label">Notes</div><div class="notes">${s.notes}</div>`
+    : '';
+
+  const printWindow = window.open('', '_blank', 'width=420,height=640');
+  if(!printWindow){
+    alert('Your browser blocked the print window. Please allow pop-ups for this site and try again.');
+    return;
+  }
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html><head><title>Session Slip</title>
+    <style>
+      @page { size: 80mm auto; margin: 0; }
+      *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      body{
+        font-family:Arial, Helvetica, sans-serif; font-size:15px; font-weight:600; color:#000;
+        width:72mm; margin:0 auto; line-height:1.45;
+        padding:3mm 2mm 20mm; /* generous bottom feed for the auto-cutter */
+      }
+      .center{ text-align:center; }
+      .title{ font-size:19px; font-weight:800; letter-spacing:0.5px; }
+      hr{ border:none; border-top:2px dashed #000; margin:8px 0; }
+      .row{ display:flex; justify-content:space-between; gap:8px; padding:3px 0; font-size:15px; }
+      .row span:first-child{ font-weight:700; }
+      .row span:last-child{ text-align:right; font-weight:600; }
+      .warn{ font-weight:800; text-align:center; font-size:15px; margin:3px 0; }
+      .notes-label{ font-weight:800; font-size:14px; margin-top:3px; }
+      .notes{ font-size:14px; font-weight:600; white-space:pre-wrap; word-wrap:break-word; }
+      .foot{ font-size:12px; font-weight:600; margin-top:10px; text-align:center; }
+    </style>
+    </head><body>
+      <div class="center title">EMINENT EDIFICATION</div>
+      <div class="center">Session Slip</div>
+      <hr>
+      ${rowsHtml}
+      ${warnHtml}
+      ${notesHtml}
+      <hr>
+      <div class="foot">Printed ${new Date().toLocaleString()}</div>
+    </body></html>
+  `);
+  printWindow.document.close();
+  printWindow.focus();
+  setTimeout(()=>{ printWindow.print(); }, 300);
+}
+document.getElementById('smsModalPrintBtn').addEventListener('click', printSlip);
+
+// Print directly from the sessions table, for any already-saved session —
+// no need to log a new one just to test the printer.
+function printSlipForSession(id){
+  const s = sessions.find(x=>x.id===id);
+  if(!s){ alert('Could not find that session.'); return; }
+  pendingSmsSession = s;
+  printSlip();
+}
+window.printSlipForSession = printSlipForSession;
+
+function closeSmsModal(){
+  document.getElementById('smsModalOverlay').style.display = 'none';
+  pendingSmsSessionId = null;
+  pendingSmsSession = null;
+  pendingSmsText = '';
+}
+
+document.getElementById('smsModalSkipBtn').addEventListener('click', closeSmsModal);
+
+document.getElementById('smsModalSendBtn').addEventListener('click', async ()=>{
+  if(!pendingSmsSessionId) return;
+  const sendBtn = document.getElementById('smsModalSendBtn');
+  const status = document.getElementById('smsModalStatus');
+  sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
+  try{
+    const res = await fetch(`${apiBase()}/api/sessions/${pendingSmsSessionId}/send-sms`, { method:'POST' });
+    const data = await res.json();
+    if(!res.ok){
+      status.innerHTML = `<span style="color:var(--stamp);">Could not send — ${data.error || 'please try again'}.</span>`;
+      sendBtn.disabled = false; sendBtn.textContent = 'Send SMS';
+      return;
+    }
+    status.innerHTML = `<span style="color:var(--brass-dark);">Sent to ${data.results.map(r=>r.label).join(', ')}.</span>`;
+    sendBtn.textContent = 'Sent';
+  }catch(e){
+    status.innerHTML = '<span style="color:var(--stamp);">Could not reach the server.</span>';
+    sendBtn.disabled = false; sendBtn.textContent = 'Send SMS';
+  }
+});
+
+function editSession(id){
+  const s = sessions.find(x=>x.id===id);
+  if(!s) return;
+  editingSessionId = id;
+  document.getElementById('s_date').value = s.date;
+  document.getElementById('s_class').value = s.classId || '';
+  // Preserve the ORIGINAL expected time this session was logged against,
+  // rather than re-fetching from the calendar — changing the date/class
+  // fields yourself will still refresh it live if you need to.
+  currentExpected = { value: s.expectedStart || null, source: s.expectedSource || null, finish: s.expectedFinish || null };
+  document.getElementById('s_expected').value = s.expectedStart ? `${s.expectedStart}  (as originally recorded)` : 'Not scheduled this day';
+  document.getElementById('s_actualStart').value = s.actualStart || '';
+  document.getElementById('s_actualFinish').value = s.actualFinish || '';
+  document.getElementById('s_physical').value = s.physical ?? 0;
+  document.getElementById('s_online').value = s.online ?? 0;
+  document.getElementById('s_absent').value = s.absent ?? 0;
+  document.getElementById('s_notes').value = s.notes || '';
+  document.getElementById('sessionSubmitBtn').textContent = 'Save changes';
+  document.getElementById('sessionCancelBtn').style.display = '';
+  document.getElementById('s_date').scrollIntoView({behavior:'smooth', block:'center'});
+}
+window.editSession = editSession;
+
+function cancelSessionEdit(){
+  editingSessionId = null;
+  document.getElementById('sessionForm').reset();
+  document.getElementById('s_date').valueAsDate = new Date();
+  document.getElementById('s_expected').value = '';
+  currentExpected = { value: null, source: null, finish: null };
+  document.getElementById('sessionSubmitBtn').textContent = 'Save session';
+  document.getElementById('sessionCancelBtn').style.display = 'none';
+}
+document.getElementById('sessionCancelBtn').addEventListener('click', cancelSessionEdit);
 
 // ---------- Delete helpers ----------
 async function deleteItem(arrName, id){
@@ -688,40 +1766,53 @@ function classTeacherName(classId){ const c = classes.find(x=>x.id===classId); r
 function renderTeachersTable(){
   const wrap = document.getElementById('teachersTableWrap');
   if(!teachers.length){ wrap.innerHTML = '<div class="empty">No teachers added yet.</div>'; return; }
-  wrap.innerHTML = `<table><thead><tr><th>Name</th><th>Classes assigned</th><th></th></tr></thead><tbody>
-    ${teachers.map(t=>{
+  const canDelete = currentUser && currentUser.role === 'admin';
+  const pg = paginate(teachers, 'teachers');
+  wrap.innerHTML = `<table><thead><tr><th>Name</th><th>Mobile</th><th>SMS alerts</th><th>Classes assigned</th><th></th></tr></thead><tbody>
+    ${pg.rows.map(t=>{
       const count = classes.filter(c=>c.teacherId===t.id).length;
-      return `<tr><td class="txt">${t.name}</td><td>${count}</td><td><button class="ghost danger" onclick="deleteItem('teachers','${t.id}')">Remove</button></td></tr>`;
+      return `<tr>
+        <td class="txt">${t.name}</td>
+        <td class="txt">${t.phone || '—'}</td>
+        <td class="txt">${t.phone ? '<span style="color:var(--brass-dark);">On</span>' : '<span style="color:var(--ink-soft);">Off</span>'}</td>
+        <td>${count}</td>
+        <td><button class="ghost" onclick="editTeacher('${t.id}')" style="margin-right:6px;">Edit</button>${canDelete ? `<button class="ghost danger" onclick="deleteItem('teachers','${t.id}')">Remove</button>` : ''}</td>
+      </tr>`;
     }).join('')}
-  </tbody></table>`;
+  </tbody></table>${pagerHtml('teachers', pg)}`;
 }
 
 function renderClassesTable(){
   const wrap = document.getElementById('classesTableWrap');
   if(!classes.length){ wrap.innerHTML = '<div class="empty">No classes added yet.</div>'; return; }
-  wrap.innerHTML = `<table><thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Schedule</th><th></th></tr></thead><tbody>
-    ${classes.map(c=>{
+  const canDelete = currentUser && currentUser.role === 'admin';
+  const pg = paginate(classes, 'classes');
+  wrap.innerHTML = `<table><thead><tr><th>Class</th><th>Grade</th><th>Subject</th><th>Teacher</th><th>Planned Hrs/mo</th><th>Schedule</th><th></th></tr></thead><tbody>
+    ${pg.rows.map(c=>{
       const sched = DAYS.filter(([k])=>c.schedule && c.schedule[k]).map(([k,l])=>`${l} ${c.schedule[k]}`).join(', ') || 'Not set';
-      return `<tr><td class="txt">${c.name}</td><td class="txt">${c.subject}</td><td class="txt">${teacherName(c.teacherId)}</td><td class="txt">${sched}</td><td><button class="ghost danger" onclick="deleteItem('classes','${c.id}')">Remove</button></td></tr>`;
+      return `<tr><td class="txt">${c.name}</td><td class="txt">${c.grade || '—'}</td><td class="txt">${c.subject}</td><td class="txt">${teacherName(c.teacherId)}</td><td>${c.plannedMonthlyHours || '—'}</td><td class="txt">${sched}</td><td><button class="ghost" onclick="editClass('${c.id}')" style="margin-right:6px;">Edit</button>${canDelete ? `<button class="ghost danger" onclick="deleteItem('classes','${c.id}')">Remove</button>` : ''}</td></tr>`;
     }).join('')}
-  </tbody></table>`;
+  </tbody></table>${pagerHtml('classes', pg)}`;
 }
 
 function renderAdmissionsTable(){
   const wrap = document.getElementById('admissionsTableWrap');
   if(!admissions.length){ wrap.innerHTML = '<div class="empty">No admissions logged yet.</div>'; return; }
   const sorted = [...admissions].sort((a,b)=> b.date.localeCompare(a.date));
+  const pg = paginate(sorted, 'admissions');
   wrap.innerHTML = `<table><thead><tr><th>Date</th><th>Student</th><th>Class</th><th></th></tr></thead><tbody>
-    ${sorted.map(a=>`<tr><td>${a.date}</td><td class="txt">${a.name}</td><td class="txt">${className(a.classId)}</td><td><button class="ghost danger" onclick="deleteItem('admissions','${a.id}')">Remove</button></td></tr>`).join('')}
-  </tbody></table>`;
+    ${pg.rows.map(a=>`<tr><td>${a.date}</td><td class="txt">${a.name}</td><td class="txt">${className(a.classId)}</td><td><button class="ghost" onclick="editAdmission('${a.id}')" style="margin-right:6px;">Edit</button><button class="ghost danger" onclick="deleteItem('admissions','${a.id}')">Remove</button></td></tr>`).join('')}
+  </tbody></table>${pagerHtml('admissions', pg)}`;
 }
 
 function renderSessionsTable(){
   const wrap = document.getElementById('sessionsTableWrap');
   if(!sessions.length){ wrap.innerHTML = '<div class="empty">No sessions logged yet.</div>'; return; }
-  const sorted = [...sessions].sort((a,b)=> b.date.localeCompare(a.date)).slice(0,25);
+  const sorted = [...sessions].sort((a,b)=> b.date.localeCompare(a.date));
+  const pg = paginate(sorted, 'sessions');
+  const canEdit = currentUser && currentUser.role === 'admin';
   wrap.innerHTML = `<table><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Expected</th><th>Actual start</th><th>Finish</th><th>Physical</th><th>Online</th><th>Absent</th><th></th></tr></thead><tbody>
-    ${sorted.map(s=>`<tr>
+    ${pg.rows.map(s=>`<tr>
       <td>${s.date}</td>
       <td class="txt">${className(s.classId)}</td>
       <td class="txt">${classTeacherName(s.classId)}</td>
@@ -731,9 +1822,12 @@ function renderSessionsTable(){
       <td>${s.physical}</td>
       <td>${s.online}</td>
       <td>${s.absent}</td>
-      <td><button class="ghost danger" onclick="deleteItem('sessions','${s.id}')">Remove</button></td>
+      <td>
+        <button class="ghost" onclick="printSlipForSession('${s.id}')" style="margin-right:6px;">Print</button>
+        ${canEdit ? `<button class="ghost" onclick="editSession('${s.id}')" style="margin-right:6px;">Edit</button><button class="ghost danger" onclick="deleteItem('sessions','${s.id}')">Remove</button>` : ''}
+      </td>
     </tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table>${pagerHtml('sessions', pg)}`;
 }
 
 // ---------- Analytics ----------
@@ -761,6 +1855,395 @@ function computePunctualityByTeacher(withinDays=7){
     avg: diffs.reduce((a,b)=>a+b,0)/diffs.length,
     count: diffs.length
   })).sort((a,b)=>b.avg-a.avg);
+}
+
+// Per-class stats for a given month (YYYY-MM): attendance rate and punctuality.
+function computeClassStats(yearMonth){
+  return classes.map(cls=>{
+    const rows = sessions.filter(s=>s.classId===cls.id && s.date.slice(0,7)===yearMonth);
+    const physical = rows.reduce((s,r)=>s+r.physical,0);
+    const online = rows.reduce((s,r)=>s+r.online,0);
+    const absent = rows.reduce((s,r)=>s+r.absent,0);
+    const totalMarked = physical+online+absent;
+    const diffs = rows.map(r=>minutesDiff(r.expectedStart, r.actualStart)).filter(d=>d!==null);
+    return {
+      classId: cls.id,
+      name: cls.name,
+      teacher: teacherName(cls.teacherId),
+      sessionCount: rows.length,
+      physical, online, absent,
+      attendanceRate: totalMarked ? (physical+online)/totalMarked*100 : null,
+      avgPunctuality: diffs.length ? diffs.reduce((a,b)=>a+b,0)/diffs.length : null
+    };
+  }).filter(c=>c.sessionCount>0);
+}
+
+// Per-teacher stats for a given month (YYYY-MM), rolled up across their classes.
+function computeTeacherStats(yearMonth){
+  return teachers.map(t=>{
+    const teacherClassIds = classes.filter(c=>c.teacherId===t.id).map(c=>c.id);
+    const rows = sessions.filter(s=>teacherClassIds.includes(s.classId) && s.date.slice(0,7)===yearMonth);
+    const physical = rows.reduce((s,r)=>s+r.physical,0);
+    const online = rows.reduce((s,r)=>s+r.online,0);
+    const absent = rows.reduce((s,r)=>s+r.absent,0);
+    const totalMarked = physical+online+absent;
+    const diffs = rows.map(r=>minutesDiff(r.expectedStart, r.actualStart)).filter(d=>d!==null);
+    return {
+      teacherId: t.id,
+      name: t.name,
+      classCount: teacherClassIds.length,
+      sessionCount: rows.length,
+      physical, online, absent,
+      attendanceRate: totalMarked ? (physical+online)/totalMarked*100 : null,
+      avgPunctuality: diffs.length ? diffs.reduce((a,b)=>a+b,0)/diffs.length : null
+    };
+  }).filter(t=>t.sessionCount>0);
+}
+
+// ---------- Month scope for Class-wise / Teacher-wise performance ----------
+let classPerfScope = 'current';   // 'current' | 'previous'
+let teacherPerfScope = 'current'; // 'current' | 'previous'
+
+function resolvePerfMonth(scope){
+  const d = new Date();
+  if(scope === 'previous') d.setMonth(d.getMonth()-1);
+  return d.toISOString().slice(0,7);
+}
+
+function updatePerfMonthButtonStyles(){
+  document.querySelectorAll('.perf-month-toggle').forEach(group=>{
+    const target = group.dataset.target;
+    const activeScope = target === 'class' ? classPerfScope : teacherPerfScope;
+    group.querySelectorAll('.perf-month-btn').forEach(btn=>{
+      btn.classList.toggle('active', btn.dataset.scope === activeScope);
+    });
+  });
+}
+
+document.querySelectorAll('.perf-month-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const group = btn.closest('.perf-month-toggle');
+    const target = group.dataset.target;
+    if(target === 'class'){
+      classPerfScope = btn.dataset.scope;
+      renderClassPerformanceTable();
+      renderClassAttendanceChart();
+    }else{
+      teacherPerfScope = btn.dataset.scope;
+      renderTeacherPerformanceTable();
+      renderTeacherPunctualityChart();
+    }
+    updatePerfMonthButtonStyles();
+  });
+});
+
+function renderClassPerformanceTable(){
+  const wrap = document.getElementById('classPerformanceTableWrap');
+  const yearMonth = resolvePerfMonth(classPerfScope);
+  const data = computeClassStats(yearMonth).sort((a,b)=> (a.attendanceRate??999) - (b.attendanceRate??999));
+  if(!data.length){ wrap.innerHTML = `<div class="empty">No sessions logged for ${monthLabel(yearMonth)}.</div>`; return; }
+  wrap.innerHTML = `<table class="perf-table"><thead><tr>
+    <th>Class</th><th>Teacher</th><th>Sessions</th><th>Physical</th><th>Online</th><th>Absent</th><th>Attendance Rate</th><th>Avg Punctuality</th>
+  </tr></thead><tbody>
+    ${data.map(c=>{
+      const rateClass = c.attendanceRate===null ? '' : (c.attendanceRate<70 ? 'warn' : (c.attendanceRate>=90 ? 'good' : ''));
+      const punctClass = c.avgPunctuality===null ? '' : (c.avgPunctuality>10 ? 'warn' : (c.avgPunctuality<=2 ? 'good' : ''));
+      const rateText = c.attendanceRate===null ? '—' : `${Math.round(c.attendanceRate)}%`;
+      const punctText = c.avgPunctuality===null ? '—' : (c.avgPunctuality>0 ? `+${Math.round(c.avgPunctuality)}m late` : (c.avgPunctuality<0 ? `${Math.abs(Math.round(c.avgPunctuality))}m early` : 'On time'));
+      return `<tr>
+        <td class="txt">${c.name}</td>
+        <td class="txt">${c.teacher}</td>
+        <td>${c.sessionCount}</td>
+        <td>${c.physical}</td>
+        <td>${c.online}</td>
+        <td>${c.absent}</td>
+        <td class="${rateClass}">${rateText}</td>
+        <td class="${punctClass}">${punctText}</td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+function renderTeacherPerformanceTable(){
+  const wrap = document.getElementById('teacherPerformanceTableWrap');
+  const yearMonth = resolvePerfMonth(teacherPerfScope);
+  const data = computeTeacherStats(yearMonth).sort((a,b)=> (a.attendanceRate??999) - (b.attendanceRate??999));
+  if(!data.length){ wrap.innerHTML = `<div class="empty">No sessions logged for ${monthLabel(yearMonth)}.</div>`; return; }
+  wrap.innerHTML = `<table class="perf-table"><thead><tr>
+    <th>Teacher</th><th>Classes</th><th>Sessions</th><th>Physical</th><th>Online</th><th>Absent</th><th>Attendance Rate</th><th>Avg Punctuality</th>
+  </tr></thead><tbody>
+    ${data.map(t=>{
+      const rateClass = t.attendanceRate===null ? '' : (t.attendanceRate<70 ? 'warn' : (t.attendanceRate>=90 ? 'good' : ''));
+      const punctClass = t.avgPunctuality===null ? '' : (t.avgPunctuality>10 ? 'warn' : (t.avgPunctuality<=2 ? 'good' : ''));
+      const rateText = t.attendanceRate===null ? '—' : `${Math.round(t.attendanceRate)}%`;
+      const punctText = t.avgPunctuality===null ? '—' : (t.avgPunctuality>0 ? `+${Math.round(t.avgPunctuality)}m late` : (t.avgPunctuality<0 ? `${Math.abs(Math.round(t.avgPunctuality))}m early` : 'On time'));
+      return `<tr>
+        <td class="txt">${t.name}</td>
+        <td>${t.classCount}</td>
+        <td>${t.sessionCount}</td>
+        <td>${t.physical}</td>
+        <td>${t.online}</td>
+        <td>${t.absent}</td>
+        <td class="${rateClass}">${rateText}</td>
+        <td class="${punctClass}">${punctText}</td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+
+// ---------- Monthly Hours Tracker ----------
+// Rings are drawn as plain SVG (no external library) so they render
+// reliably even if a CDN script gets blocked by a network or browser.
+function sessionDurationHours(s){
+  if(!s.actualStart || !s.actualFinish) return 0;
+  const [sh,sm] = s.actualStart.split(':').map(Number);
+  const [eh,em] = s.actualFinish.split(':').map(Number);
+  if([sh,sm,eh,em].some(Number.isNaN)) return 0;
+  let mins = (eh*60+em) - (sh*60+sm);
+  if(mins < 0) mins += 24*60; // defensive, in case of an overnight typo
+  return mins/60;
+}
+
+function computeClassHoursForMonth(classId, yearMonth){
+  return sessions
+    .filter(s=>s.classId===classId && s.date.slice(0,7)===yearMonth)
+    .reduce((sum,s)=>sum+sessionDurationHours(s), 0);
+}
+
+function daysInMonth(yearMonth){
+  const [y,m] = yearMonth.split('-').map(Number);
+  return new Date(y, m, 0).getDate();
+}
+
+// How far through the month "today" is, as a percentage — used to judge
+// whether a class is on pace, not just its final total. A month already
+// finished counts as 100% elapsed; a month that hasn't started yet is 0%.
+function expectedPacePercent(yearMonth){
+  const todayYearMonth = new Date().toISOString().slice(0,7);
+  if(yearMonth < todayYearMonth) return 100;
+  if(yearMonth > todayYearMonth) return 0;
+  return Math.min(100, (new Date().getDate() / daysInMonth(yearMonth)) * 100);
+}
+
+// Builds one SVG progress ring. pct is 0-100 (already capped by caller).
+function progressRingSvg(pct, color, label){
+  const r = 45, cx = 52, cy = 52;
+  const circumference = 2 * Math.PI * r;
+  const offset = circumference * (1 - pct/100);
+  return `
+    <svg width="104" height="104" viewBox="0 0 104 104">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(231,234,242,0.14)" stroke-width="10"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="10"
+        stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+        stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})"/>
+      <text x="${cx}" y="${cy+1}" text-anchor="middle" dominant-baseline="middle"
+        fill="${color}" font-size="17" font-family="SFMono-Regular, Consolas, monospace" font-weight="600">${label}</text>
+    </svg>`;
+}
+
+// Resolves the effective planned hours for a class in a given month: an
+// explicit override for that exact month if one's been set, otherwise
+// the class's default plannedMonthlyHours.
+function getPlannedHoursForClassMonth(classId, yearMonth){
+  const override = plannedHoursOverrides.find(p=>p.classId===classId && p.month===yearMonth);
+  if(override) return override.hours;
+  const cls = classes.find(c=>c.id===classId);
+  return cls ? (cls.plannedMonthlyHours || 0) : 0;
+}
+
+// ---------- Planned hours editor modal ----------
+let plannedHoursModalContext = null; // { classId, yearMonth }
+
+function openPlannedHoursModal(classId, yearMonth){
+  const cls = classes.find(c=>c.id===classId);
+  if(!cls) return;
+  plannedHoursModalContext = { classId, yearMonth };
+  document.getElementById('plannedHoursModalInfo').textContent = `${cls.name} — ${monthLabel(yearMonth)}`;
+  document.getElementById('plannedHoursModalInput').value = getPlannedHoursForClassMonth(classId, yearMonth) || '';
+  document.getElementById('plannedHoursModalStatus').textContent = '';
+  document.getElementById('plannedHoursModalOverlay').style.display = 'flex';
+}
+window.openPlannedHoursModal = openPlannedHoursModal;
+
+function closePlannedHoursModal(){
+  document.getElementById('plannedHoursModalOverlay').style.display = 'none';
+  plannedHoursModalContext = null;
+}
+document.getElementById('plannedHoursModalCancelBtn').addEventListener('click', closePlannedHoursModal);
+
+document.getElementById('plannedHoursModalSaveBtn').addEventListener('click', async ()=>{
+  if(!plannedHoursModalContext || !requireBackend()) return;
+  const { classId, yearMonth } = plannedHoursModalContext;
+  const hours = parseFloat(document.getElementById('plannedHoursModalInput').value) || 0;
+  const status = document.getElementById('plannedHoursModalStatus');
+  try{
+    const res = await fetch(`${apiBase()}/api/planned-hours`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ classId, month: yearMonth, hours })
+    });
+    if(!res.ok) throw new Error('save_failed');
+    const item = await res.json();
+    plannedHoursOverrides = plannedHoursOverrides.filter(p=>!(p.classId===item.classId && p.month===item.month));
+    plannedHoursOverrides.push(item);
+    closePlannedHoursModal();
+    renderHoursTracker();
+  }catch(e){
+    status.innerHTML = '<span style="color:var(--stamp);">Could not save — check your connection.</span>';
+  }
+});
+
+function renderHoursTracker(){
+  const picker = document.getElementById('hoursMonthPicker');
+  if(!picker.value) picker.value = new Date().toISOString().slice(0,7);
+  const yearMonth = picker.value;
+  const wrap = document.getElementById('hoursTrackerWrap');
+
+  if(!classes.length){ wrap.innerHTML = '<div class="empty">Add some classes first, with a planned monthly hours target, to see progress here.</div>'; return; }
+
+  const expectedPct = expectedPacePercent(yearMonth);
+  const isFutureMonth = yearMonth > new Date().toISOString().slice(0,7);
+  const PACE_BUFFER = 10; // percentage points of slack before flagging "behind"
+
+  // Group: teacher -> grade -> classes
+  const byTeacher = {};
+  classes.forEach(c=>{
+    const tId = c.teacherId || '_unassigned';
+    const grade = c.grade || 'Ungraded';
+    byTeacher[tId] = byTeacher[tId] || {};
+    byTeacher[tId][grade] = byTeacher[tId][grade] || [];
+    byTeacher[tId][grade].push(c);
+  });
+
+  const teacherIds = Object.keys(byTeacher).sort((a,b)=> teacherName(a).localeCompare(teacherName(b)));
+
+  wrap.innerHTML = teacherIds.map(tId=>{
+    const grades = Object.keys(byTeacher[tId]).sort();
+    const gradesHtml = grades.map(grade=>{
+      const cardsHtml = byTeacher[tId][grade].map(c=>{
+        const planned = getPlannedHoursForClassMonth(c.id, yearMonth);
+        const isOverride = plannedHoursOverrides.some(p=>p.classId===c.id && p.month===yearMonth);
+        const completed = computeClassHoursForMonth(c.id, yearMonth);
+        const pct = planned>0 ? (completed/planned)*100 : 0;
+        const ringPct = Math.max(0, Math.min(100, pct));
+
+        let status, color;
+        if(planned===0){
+          status = 'No target set'; color = '#9AA6C3';
+        }else if(isFutureMonth){
+          status = 'Upcoming'; color = '#9AA6C3';
+        }else if(completed >= planned){
+          status = 'Target met'; color = '#C9A227';
+        }else if(pct >= expectedPct - PACE_BUFFER){
+          status = 'On track'; color = '#C9A227';
+        }else{
+          status = 'Behind pace'; color = '#D6585B';
+        }
+
+        const label = planned>0 ? `${Math.round(pct)}%` : '—';
+
+        return `<div class="hours-card">
+          ${progressRingSvg(ringPct, color, label)}
+          <div class="hours-card-name">${c.name}</div>
+          <div class="hours-card-figure">${completed.toFixed(1)} / ${planned || '—'} hrs${isOverride ? ' <span title="Custom target for this month">*</span>' : ''}</div>
+          <div class="hours-card-status" style="color:${color};">${status}</div>
+          <button class="ghost" style="margin-top:6px; font-size:10.5px; padding:3px 8px;" onclick="openPlannedHoursModal('${c.id}','${yearMonth}')">Edit target</button>
+        </div>`;
+      }).join('');
+
+      return `<details class="report-class" open>
+        <summary>${grade}</summary>
+        <div class="hours-grid">${cardsHtml}</div>
+      </details>`;
+    }).join('');
+
+    return `<details class="report-teacher" open>
+      <summary>${teacherName(tId)}</summary>
+      <div class="report-body">${gradesHtml}</div>
+    </details>`;
+  }).join('');
+}
+
+document.getElementById('hoursMonthPicker').addEventListener('change', renderHoursTracker);
+document.getElementById('hoursThisMonthBtn').addEventListener('click', ()=>{
+  document.getElementById('hoursMonthPicker').value = new Date().toISOString().slice(0,7);
+  renderHoursTracker();
+});
+
+
+// Horizontal bar chart, plain SVG — no external library dependency, so
+// it renders reliably even where Chart.js fails to load from its CDN.
+function horizontalBarSvg(items, opts){
+  const barHeight = 18, gap = 12, labelW = opts.labelW || 130, chartW = opts.chartW || 220, valueW = opts.valueW || 55;
+  const totalW = labelW + chartW + valueW;
+  const totalH = items.length * (barHeight + gap) || barHeight;
+  const truncate = s => s.length > 20 ? s.slice(0,19)+'…' : s;
+
+  let bars;
+  if(opts.signed){
+    // Bars can go left (negative) or right (positive) from a zero line.
+    const maxAbs = Math.max(opts.minScale || 10, ...items.map(it=>Math.abs(it.value)));
+    const zeroX = labelW + chartW/2;
+    const scale = (chartW/2) / maxAbs;
+    bars = items.map((it,i)=>{
+      const y = i*(barHeight+gap);
+      const barW = Math.abs(it.value) * scale;
+      const barX = it.value >= 0 ? zeroX : zeroX - barW;
+      return `
+        <text x="${labelW-8}" y="${y+barHeight/2}" text-anchor="end" dominant-baseline="middle" fill="#9AA6C3" font-size="11" font-family="SFMono-Regular, Consolas, monospace">${truncate(it.name)}</text>
+        <rect x="${labelW}" y="${y}" width="${chartW}" height="${barHeight}" rx="3" fill="rgba(231,234,242,0.06)"/>
+        <line x1="${zeroX}" y1="${y}" x2="${zeroX}" y2="${y+barHeight}" stroke="rgba(231,234,242,0.3)" stroke-width="1"/>
+        <rect x="${barX}" y="${y}" width="${barW}" height="${barHeight}" rx="3" fill="${it.color}"/>
+        <text x="${labelW+chartW+8}" y="${y+barHeight/2}" dominant-baseline="middle" fill="${it.color}" font-size="11" font-family="SFMono-Regular, Consolas, monospace">${it.label}</text>
+      `;
+    }).join('');
+  }else{
+    // Simple 0-100% style bar.
+    const max = opts.max || 100;
+    bars = items.map((it,i)=>{
+      const y = i*(barHeight+gap);
+      const barW = Math.max(0, Math.min(1, it.value/max)) * chartW;
+      return `
+        <text x="${labelW-8}" y="${y+barHeight/2}" text-anchor="end" dominant-baseline="middle" fill="#9AA6C3" font-size="11" font-family="SFMono-Regular, Consolas, monospace">${truncate(it.name)}</text>
+        <rect x="${labelW}" y="${y}" width="${chartW}" height="${barHeight}" rx="3" fill="rgba(231,234,242,0.08)"/>
+        <rect x="${labelW}" y="${y}" width="${barW}" height="${barHeight}" rx="3" fill="${it.color}"/>
+        <text x="${labelW+chartW+8}" y="${y+barHeight/2}" dominant-baseline="middle" fill="${it.color}" font-size="11" font-family="SFMono-Regular, Consolas, monospace">${it.label}</text>
+      `;
+    }).join('');
+  }
+
+  return `<svg width="100%" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" preserveAspectRatio="xMinYMin meet">${bars}</svg>`;
+}
+
+function renderClassAttendanceChart(){
+  const wrap = document.getElementById('classAttendanceChartWrap');
+  const yearMonth = resolvePerfMonth(classPerfScope);
+  document.getElementById('classChartMonthLabel').textContent = `(${monthLabel(yearMonth)})`;
+  const data = computeClassStats(yearMonth).filter(c=>c.attendanceRate!==null).sort((a,b)=>a.attendanceRate-b.attendanceRate);
+  if(!data.length){ wrap.innerHTML = '<div class="empty">No attendance data for this month.</div>'; return; }
+  const items = data.map(c=>({
+    name: c.name,
+    value: c.attendanceRate,
+    color: c.attendanceRate<70 ? '#D6585B' : (c.attendanceRate>=90 ? '#C9A227' : '#5D7BB5'),
+    label: `${Math.round(c.attendanceRate)}%`
+  }));
+  wrap.innerHTML = horizontalBarSvg(items, { max:100 });
+}
+
+function renderTeacherPunctualityChart(){
+  const wrap = document.getElementById('teacherPunctualityChartWrap');
+  const yearMonth = resolvePerfMonth(teacherPerfScope);
+  document.getElementById('teacherChartMonthLabel').textContent = `(${monthLabel(yearMonth)})`;
+  const data = computeTeacherStats(yearMonth).filter(t=>t.avgPunctuality!==null).sort((a,b)=>b.avgPunctuality-a.avgPunctuality);
+  if(!data.length){ wrap.innerHTML = '<div class="empty">No punctuality data for this month.</div>'; return; }
+  const items = data.map(t=>({
+    name: t.name,
+    value: t.avgPunctuality,
+    color: t.avgPunctuality>10 ? '#D6585B' : (t.avgPunctuality<=2 ? '#C9A227' : '#5D7BB5'),
+    label: t.avgPunctuality>0 ? `+${Math.round(t.avgPunctuality)}m` : (t.avgPunctuality<0 ? `${Math.round(t.avgPunctuality)}m` : '0m')
+  }));
+  wrap.innerHTML = horizontalBarSvg(items, { signed:true });
 }
 
 function daysAgo(n){
@@ -838,42 +2321,186 @@ function renderKpis(){
 }
 
 function renderAttendanceChart(){
+  const el = document.getElementById('attendanceChart');
+  if(typeof Chart === 'undefined'){
+    console.warn('Chart.js failed to load (likely a network/CDN issue) — skipping chart render.');
+    return;
+  }
   const sorted = [...sessions].sort((a,b)=>a.date.localeCompare(b.date)).slice(-14);
   const labels = sorted.map(s=> s.date.slice(5) + ' · ' + className(s.classId));
   const physical = sorted.map(s=>s.physical);
   const online = sorted.map(s=>s.online);
   const absent = sorted.map(s=>s.absent);
-  const ctx = document.getElementById('attendanceChart').getContext('2d');
+  const ctx = el.getContext('2d');
   if(attendanceChart) attendanceChart.destroy();
   attendanceChart = new Chart(ctx, {
     type:'bar',
     data:{ labels, datasets:[
-      {label:'Physical', data:physical, backgroundColor:'#0F1F3E'},
+      {label:'Physical', data:physical, backgroundColor:'#5D7BB5'},
       {label:'Online', data:online, backgroundColor:'#C9A227'},
-      {label:'Absent', data:absent, backgroundColor:'#B33A3A'}
+      {label:'Absent', data:absent, backgroundColor:'#D6585B'}
     ]},
     options:{
       responsive:true,
-      plugins:{legend:{position:'bottom', labels:{font:{size:11}}}},
-      scales:{ x:{stacked:true, ticks:{font:{size:9}}}, y:{stacked:true, beginAtZero:true} }
+      plugins:{legend:{position:'bottom', labels:{font:{size:11}, color:'#9AA6C3'}}},
+      scales:{
+        x:{stacked:true, ticks:{font:{size:9}, color:'#9AA6C3'}, grid:{color:'rgba(231,234,242,0.08)'}},
+        y:{stacked:true, beginAtZero:true, ticks:{color:'#9AA6C3'}, grid:{color:'rgba(231,234,242,0.08)'}}
+      }
     }
   });
 }
 
 function renderAdmissionsChart(){
+  const el = document.getElementById('admissionsChart');
+  if(typeof Chart === 'undefined'){
+    console.warn('Chart.js failed to load (likely a network/CDN issue) — skipping chart render.');
+    return;
+  }
   const byMonth = {};
   admissions.forEach(a=>{ const m=a.date.slice(0,7); byMonth[m]=(byMonth[m]||0)+1; });
   const months = Object.keys(byMonth).sort();
-  const ctx = document.getElementById('admissionsChart').getContext('2d');
+  const ctx = el.getContext('2d');
   if(admissionsChart) admissionsChart.destroy();
   admissionsChart = new Chart(ctx, {
     type:'line',
     data:{ labels: months, datasets:[{
       label:'New admissions', data: months.map(m=>byMonth[m]),
-      borderColor:'#0F1F3E', backgroundColor:'rgba(15,31,62,0.12)', fill:true, tension:0.25
+      borderColor:'#C9A227', backgroundColor:'rgba(201,162,39,0.15)', fill:true, tension:0.25
     }]},
-    options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true, ticks:{stepSize:1}} } }
+    options:{
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{ y:{beginAtZero:true, ticks:{stepSize:1, color:'#9AA6C3'}, grid:{color:'rgba(231,234,242,0.08)'}}, x:{ticks:{color:'#9AA6C3'}, grid:{color:'rgba(231,234,242,0.08)'}} }
+    }
   });
+}
+
+function monthLabel(ym){
+  const [y,m] = ym.split('-').map(Number);
+  return new Date(y, m-1, 1).toLocaleDateString(undefined, {month:'long', year:'numeric'});
+}
+
+function attendanceTotals(rows){
+  return {
+    present: rows.reduce((s,r)=>s+r.physical+r.online,0),
+    absent: rows.reduce((s,r)=>s+r.absent,0)
+  };
+}
+
+function exportReportsToExcel(){
+  if(typeof XLSX === 'undefined'){
+    alert('The Excel export library failed to load (likely a network hiccup). Please try again.');
+    return;
+  }
+  if(!sessions.length){
+    alert('No sessions logged yet — nothing to export.');
+    return;
+  }
+
+  const rows = [...sessions]
+    .sort((a,b)=> a.date.localeCompare(b.date))
+    .map(s=>{
+      const cls = classes.find(c=>c.id===s.classId);
+      const teacher = cls ? teachers.find(t=>t.id===cls.teacherId) : null;
+      const lateMin = minutesDiff(s.expectedStart, s.actualStart);
+      return {
+        Teacher: teacher ? teacher.name : '—',
+        Class: cls ? cls.name : '—',
+        Date: s.date,
+        Month: monthLabel(s.date.slice(0,7)),
+        'Expected Start': s.expectedStart || '',
+        'Actual Start': s.actualStart,
+        'Actual Finish': s.actualFinish,
+        'Minutes Late (- = early)': lateMin===null ? '' : lateMin,
+        Physical: s.physical,
+        Online: s.online,
+        'Total Attended': s.physical + s.online,
+        Absent: s.absent,
+        Notes: s.notes || ''
+      };
+    });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:18}, {wch:26}, {wch:11}, {wch:16}, {wch:14}, {wch:12}, {wch:12},
+    {wch:20}, {wch:9}, {wch:8}, {wch:14}, {wch:8}, {wch:30}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sessions');
+  XLSX.writeFile(wb, `tuition-report-${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+document.getElementById('downloadExcelBtn').addEventListener('click', exportReportsToExcel);
+
+function renderReports(){
+  renderTeacherReportList();
+  const wrap = document.getElementById('reportsWrap');
+  if(!sessions.length){ wrap.innerHTML = '<div class="empty">No sessions logged yet.</div>'; return; }
+
+  // Build teacherId -> classId -> month -> sessions[]
+  const tree = {};
+  sessions.forEach(s=>{
+    const cls = classes.find(c=>c.id===s.classId);
+    const teacherId = cls ? (cls.teacherId || '_unassigned') : '_unassigned';
+    const classId = s.classId || '_unassigned';
+    const month = s.date.slice(0,7);
+    tree[teacherId] = tree[teacherId] || {};
+    tree[teacherId][classId] = tree[teacherId][classId] || {};
+    tree[teacherId][classId][month] = tree[teacherId][classId][month] || [];
+    tree[teacherId][classId][month].push(s);
+  });
+
+  const teacherIds = Object.keys(tree).sort((a,b)=> teacherName(a).localeCompare(teacherName(b)));
+
+  wrap.innerHTML = teacherIds.map(teacherId=>{
+    const classIds = Object.keys(tree[teacherId]).sort((a,b)=> className(a).localeCompare(className(b)));
+    const teacherRows = classIds.flatMap(cid => Object.values(tree[teacherId][cid]).flat());
+    const teacherTotal = teacherRows.length;
+    const teacherAtt = attendanceTotals(teacherRows);
+
+    const classesHtml = classIds.map(classId=>{
+      const months = Object.keys(tree[teacherId][classId]).sort().reverse();
+      const classRows = months.flatMap(m => tree[teacherId][classId][m]);
+      const classTotal = classRows.length;
+      const classAtt = attendanceTotals(classRows);
+
+      const monthsHtml = months.map(month=>{
+        const rows = [...tree[teacherId][classId][month]].sort((a,b)=> b.date.localeCompare(a.date));
+        const diffs = rows.map(s=>minutesDiff(s.expectedStart, s.actualStart)).filter(d=>d!==null);
+        const avgLate = diffs.length ? Math.round(diffs.reduce((a,b)=>a+b,0)/diffs.length) : null;
+        const { present: totalPresent, absent: totalAbsent } = attendanceTotals(rows);
+        const punctSummary = avgLate===null ? '' : `, avg ${avgLate>0?`+${avgLate}m late`:(avgLate<0?`${Math.abs(avgLate)}m early`:'on time')}`;
+
+        const tableRows = rows.map(s=>`<tr>
+          <td>${s.date}</td>
+          <td>${s.expectedStart || '—'}</td>
+          <td>${s.actualStart}</td>
+          <td>${s.actualFinish}</td>
+          <td>${s.physical}</td>
+          <td>${s.online}</td>
+          <td>${s.absent}</td>
+          <td class="txt">${s.notes || ''}</td>
+        </tr>`).join('');
+
+        return `<details class="report-month">
+          <summary>${monthLabel(month)} — ${rows.length} session${rows.length===1?'':'s'}${punctSummary}, ${totalPresent} attended / ${totalAbsent} absent</summary>
+          <table class="report-table"><thead><tr>
+            <th>Date</th><th>Expected</th><th>Actual start</th><th>Finish</th><th>Physical</th><th>Online</th><th>Absent</th><th>Notes</th>
+          </tr></thead><tbody>${tableRows}</tbody></table>
+        </details>`;
+      }).join('');
+
+      return `<details class="report-class">
+        <summary>${className(classId)} — ${classTotal} session${classTotal===1?'':'s'}, ${classAtt.present} attended / ${classAtt.absent} absent</summary>
+        ${monthsHtml}
+      </details>`;
+    }).join('');
+
+    return `<details class="report-teacher">
+      <summary>${teacherName(teacherId)} — ${teacherTotal} session${teacherTotal===1?'':'s'} total, ${teacherAtt.present} attended / ${teacherAtt.absent} absent</summary>
+      <div class="report-body">${classesHtml}</div>
+    </details>`;
+  }).join('');
 }
 
 function renderDashboard(){
@@ -882,6 +2509,11 @@ function renderDashboard(){
   renderAlerts();
   renderAttendanceChart();
   renderAdmissionsChart();
+  renderClassAttendanceChart();
+  renderTeacherPunctualityChart();
+  renderClassPerformanceTable();
+  renderTeacherPerformanceTable();
+  updatePerfMonthButtonStyles();
 }
 
 function renderAll(){
@@ -894,7 +2526,522 @@ function renderAll(){
   renderDashboard();
 }
 
+// ---------- Monthly teacher reports ----------
+// One report per teacher per month, built from the records already loaded in
+// this page. The figures and the "went well / focus areas" lists are computed
+// from those records (no AI), so every statement traces back to a number. AI
+// is only used to draft the optional comments paragraph, which a person edits.
+const REPORT_LATE_MIN = 5;      // same "late" threshold the SMS and review step use
+const REPORT_HOURS_EPS = 0.02;  // about a minute, so 7.99 hours vs 8 isn't called "short"
+const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const reportComments = {};      // kept for this page visit only: `${teacherId}|${ym}` -> text
+let currentReport = null;       // { teacher, ym, data, obs, syncComments }
+let reportSavedTitle = null;
+
+function localMonthString(offsetMonths = 0){
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + offsetMonths);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+function shiftMonth(ym, delta){
+  const [y,m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+function fmtHours(n){ return String(Math.round(n * 10) / 10); }
+function fmtShortDate(iso){ const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTH_ABBR[m-1]}`; }
+function plural(n, word){ return `${n} ${word}${n === 1 ? '' : 's'}`; }
+function fmtSigned(n){ const r = Math.round(n); return r > 0 ? `+${r}` : String(r); }
+function listNames(names, max = 4){
+  if(names.length <= max){
+    return names.length > 1 ? `${names.slice(0,-1).join(', ')} and ${names[names.length-1]}` : (names[0] || '');
+  }
+  return `${names.slice(0, max).join(', ')} and ${names.length - max} more`;
+}
+
+// Raw numbers for one teacher's classes in one month.
+function reportCore(teacherClasses, ym){
+  const ids = new Set(teacherClasses.map(c => c.id));
+  const monthSessions = sessions.filter(s => ids.has(s.classId) && s.date.slice(0,7) === ym);
+  const rows = teacherClasses.map(c=>{
+    const cs = monthSessions.filter(s => s.classId === c.id);
+    const planned = getPlannedHoursForClassMonth(c.id, ym);
+    const isOverride = plannedHoursOverrides.some(p => p.classId === c.id && p.month === ym);
+    const actual = cs.reduce((sum,s) => sum + sessionDurationHours(s), 0);
+    const physical = cs.reduce((a,s) => a + (s.physical || 0), 0);
+    const online = cs.reduce((a,s) => a + (s.online || 0), 0);
+    const absent = cs.reduce((a,s) => a + (s.absent || 0), 0);
+    const marked = physical + online + absent;
+    const starts = cs.map(s => minutesDiff(s.expectedStart, s.actualStart)).filter(d => d !== null);
+    const finishes = cs.map(s => minutesDiff(s.expectedFinish, s.actualFinish)).filter(d => d !== null);
+    return {
+      id: c.id, name: c.name, grade: c.grade || '',
+      planned, isOverride, actual, sessions: cs.length,
+      physical, online, absent,
+      attendanceRate: marked ? (physical + online) / marked * 100 : null,
+      measured: starts.length,
+      late: starts.filter(d => d > REPORT_LATE_MIN).length,
+      startDiffSum: starts.reduce((a,d) => a + d, 0),
+      over: finishes.filter(d => d > REPORT_LATE_MIN).length
+    };
+  }).filter(r => r.sessions > 0 || r.planned > 0)
+    .sort((a,b) => a.name.localeCompare(b.name));
+
+  const sum = f => rows.reduce((a,r) => a + f(r), 0);
+  const targetRows = rows.filter(r => r.planned > 0);
+  const physical = sum(r => r.physical), online = sum(r => r.online), absent = sum(r => r.absent);
+  const marked = physical + online + absent;
+  const measured = sum(r => r.measured);
+  const total = sum(r => r.sessions);
+  return {
+    rows, monthSessions,
+    totals: {
+      sessions: total,
+      classesWithSessions: rows.filter(r => r.sessions > 0).length,
+      plannedHours: targetRows.reduce((a,r) => a + r.planned, 0),
+      actualHours: sum(r => r.actual),
+      actualOnTargets: targetRows.reduce((a,r) => a + r.actual, 0),
+      physical, online, absent,
+      attendanceRate: marked ? (physical + online) / marked * 100 : null,
+      measured, unmeasured: total - measured,
+      late: sum(r => r.late),
+      avgStartDiff: measured ? sum(r => r.startDiffSum) / measured : null,
+      over: sum(r => r.over)
+    }
+  };
+}
+
+function buildTeacherMonthReport(teacherId, ym){
+  const teacher = teachers.find(t => t.id === teacherId);
+  const teacherClasses = classes.filter(c => c.teacherId === teacherId);
+  const ids = new Set(teacherClasses.map(c => c.id));
+  const cur = reportCore(teacherClasses, ym);
+
+  const prevYm = shiftMonth(ym, -1);
+  const prevCore = reportCore(teacherClasses, prevYm);
+  const prev = prevCore.totals.sessions > 0 ? {
+    ym: prevYm, label: monthLabel(prevYm),
+    attendanceRate: prevCore.totals.attendanceRate,
+    avgStartDiff: prevCore.totals.avgStartDiff,
+    sessions: prevCore.totals.sessions
+  } : null;
+
+  const nowYm = localMonthString();
+  const status = ym > nowYm ? 'future' : (ym === nowYm ? 'in_progress' : 'complete');
+  const pacePct = status === 'complete' ? 100 : (status === 'future' ? 0 : Math.min(100, new Date().getDate() / daysInMonth(ym) * 100));
+
+  const rows = cur.rows.map(r=>{
+    let hoursStatus, shortBy = 0;
+    const pct = r.planned > 0 ? r.actual / r.planned * 100 : null;
+    if(!(r.planned > 0)) hoursStatus = 'no_target';
+    else if(status === 'future') hoursStatus = 'upcoming';
+    else if(r.actual + REPORT_HOURS_EPS >= r.planned) hoursStatus = 'met';
+    else if(status === 'complete'){ hoursStatus = 'short'; shortBy = r.planned - r.actual; }
+    else { hoursStatus = pct >= pacePct - 10 ? 'on_track' : 'behind'; shortBy = r.planned - r.actual; }
+    return { ...r, hoursPct: pct, hoursStatus, shortBy };
+  });
+
+  const admissionsList = admissions
+    .filter(a => ids.has(a.classId) && a.date.slice(0,7) === ym)
+    .sort((a,b) => a.date.localeCompare(b.date))
+    .map(a => ({ name: a.name, className: className(a.classId), date: a.date }));
+
+  const lateSessions = cur.monthSessions
+    .map(s => ({ s, diff: minutesDiff(s.expectedStart, s.actualStart) }))
+    .filter(x => x.diff !== null && x.diff > REPORT_LATE_MIN)
+    .sort((a,b) => a.s.date.localeCompare(b.s.date))
+    .map(x => ({ date: x.s.date, className: className(x.s.classId), expected: x.s.expectedStart, actual: x.s.actualStart, minutes: x.diff }));
+
+  return {
+    teacher, ym, monthLabel: monthLabel(ym), status,
+    rows, totals: cur.totals, prev,
+    admissions: admissionsList, lateSessions,
+    hasData: cur.totals.sessions > 0
+  };
+}
+
+// Strengths, focus areas and notes, all derived from the numbers above.
+function reportObservations(r){
+  const positives = [], improvements = [], notes = [];
+  const t = r.totals;
+  const rr = v => Math.round(v);
+
+  if(!r.hasData){
+    notes.push(`No sessions were logged for this teacher in ${r.monthLabel}.`);
+    return { positives, improvements, notes };
+  }
+
+  // Hours: target vs actual
+  const targets = r.rows.filter(x => x.planned > 0);
+  if(targets.length && r.status !== 'future'){
+    const which = targets.length === 1 ? targets[0].name : `all ${targets.length} classes that have a target`;
+    if(r.status === 'in_progress'){
+      const ok = targets.filter(x => x.hoursStatus === 'met' || x.hoursStatus === 'on_track');
+      if(ok.length === targets.length) positives.push(`On track for the planned hours in ${which} so far this month.`);
+      else if(ok.length) positives.push(`On track for the planned hours so far in ${listNames(ok.map(x => x.name))}.`);
+      targets.filter(x => x.hoursStatus === 'behind').forEach(x =>
+        improvements.push(`${x.name}: ${fmtHours(x.actual)} of ${fmtHours(x.planned)} planned hours so far, which is behind the pace expected at this point in the month.`));
+    }else{
+      const met = targets.filter(x => x.hoursStatus === 'met');
+      if(met.length === targets.length) positives.push(`Delivered the full planned hours in ${which} (${fmtHours(t.actualOnTargets)} of ${fmtHours(t.plannedHours)} hours).`);
+      else if(met.length) positives.push(`Met the planned hours in ${met.length} of ${targets.length} classes: ${listNames(met.map(x => x.name))}.`);
+      targets.filter(x => x.hoursStatus === 'short').forEach(x =>
+        improvements.push(`${x.name}: delivered ${fmtHours(x.actual)} of ${fmtHours(x.planned)} planned hours (${fmtHours(x.shortBy)} hours short). Please plan make-up sessions, or tell the office if the target should change.`));
+    }
+  }
+
+  // Attendance and absences (compared on the rounded figure the report shows)
+  if(t.attendanceRate !== null){
+    const rate = rr(t.attendanceRate);
+    if(rate >= 90) positives.push(`Strong attendance: ${rate}% overall (${t.physical + t.online} attended, ${t.absent} absent).`);
+    else{
+      const good = r.rows.filter(x => x.attendanceRate !== null && rr(x.attendanceRate) >= 90);
+      if(good.length) positives.push(`High attendance (90% or more) in ${listNames(good.map(x => x.name))}.`);
+    }
+    if(r.prev && r.prev.attendanceRate !== null){
+      const d = rate - rr(r.prev.attendanceRate);
+      if(d >= 3) positives.push(`Attendance improved by ${d} points compared with ${r.prev.label}.`);
+      else if(d <= -5) improvements.push(`Overall attendance fell by ${-d} points compared with ${r.prev.label} (${rr(r.prev.attendanceRate)}% to ${rate}%).`);
+    }
+    r.rows.filter(x => x.attendanceRate !== null && rr(x.attendanceRate) < 70).forEach(x =>
+      improvements.push(`${x.name}: attendance was ${rr(x.attendanceRate)}% (${plural(x.absent, 'absence')} over ${plural(x.sessions, 'session')}). Consider following up with absent students and their parents.`));
+  }
+
+  // Punctuality (only sessions that had a scheduled time can be measured)
+  if(t.measured > 0){
+    if(t.late === 0) positives.push(`Started every measured session on time or early (${plural(t.measured, 'session')}).`);
+    else if(t.late / t.measured <= 0.1) positives.push(`Mostly punctual: ${t.measured - t.late} of ${t.measured} measured sessions started on time.`);
+    if(t.late === 1){
+      const x = r.lateSessions[0];
+      improvements.push(`One session started more than ${REPORT_LATE_MIN} minutes late: ${fmtShortDate(x.date)}, ${x.className} (${x.minutes} min late).`);
+    }else if(t.late > 1){
+      const avgLate = r.lateSessions.reduce((a,x) => a + x.minutes, 0) / r.lateSessions.length;
+      const shown = r.lateSessions.slice(0,5).map(x => `${fmtShortDate(x.date)} (${x.minutes} min)`).join(', ');
+      const more = r.lateSessions.length > 5 ? ` and ${r.lateSessions.length - 5} more` : '';
+      improvements.push(`${t.late} of ${t.measured} measured sessions started more than ${REPORT_LATE_MIN} minutes late, by ${rr(avgLate)} minutes on average: ${shown}${more}.`);
+    }
+    if(r.prev && r.prev.avgStartDiff !== null && t.avgStartDiff !== null && r.prev.avgStartDiff - t.avgStartDiff >= 3){
+      positives.push(`Start times improved compared with ${r.prev.label} (average ${fmtSigned(t.avgStartDiff)} min versus ${fmtSigned(r.prev.avgStartDiff)} min from schedule).`);
+    }
+  }
+  if(t.over > 0) improvements.push(`${plural(t.over, 'session')} ran more than ${REPORT_LATE_MIN} minutes past the scheduled end time.`);
+
+  // New admissions
+  if(r.admissions.length){
+    positives.push(`${plural(r.admissions.length, 'new student')} joined your classes: ${listNames(r.admissions.map(a => `${a.name} (${a.className})`), 5)}.`);
+  }
+
+  // Notes about how to read the report (not criticism of the teacher)
+  if(r.status === 'in_progress') notes.push(`${r.monthLabel} is still in progress, so these figures are to date.`);
+  if(t.unmeasured > 0) notes.push(`${plural(t.unmeasured, 'session')} had no scheduled time on the calendar, so punctuality could not be measured for ${t.unmeasured === 1 ? 'it' : 'them'}.`);
+  const noTarget = r.rows.filter(x => !(x.planned > 0) && x.sessions > 0);
+  if(noTarget.length) notes.push(`No monthly hours target is set for ${listNames(noTarget.map(x => x.name))}, so ${noTarget.length === 1 ? 'its' : 'their'} hours are not compared with a plan.`);
+  if(t.plannedHours > 0 && Math.abs(t.actualHours - t.actualOnTargets) > 0.05){
+    notes.push(`Hours delivered (${fmtHours(t.actualHours)}) includes ${fmtHours(t.actualHours - t.actualOnTargets)} hours in classes that have no target; the percentage compares only the ${fmtHours(t.actualOnTargets)} hours in classes that do.`);
+  }
+  if(r.rows.some(x => x.isOverride)) notes.push('An asterisk (*) marks a class whose target was set specifically for this month.');
+
+  if(!positives.length) positives.push("No particular strengths stood out in this month's figures.");
+  if(!improvements.length) improvements.push("Nothing needs attention based on this month's figures.");
+  return { positives, improvements, notes };
+}
+
+// ---------- Report page (HTML for the on-screen preview and the PDF) ----------
+const REPORT_COLORS = { good:'#8A6D10', goodFill:'#C9A227', bad:'#B33A3A', neutral:'#6B7690', neutralFill:'#C9CEDA' };
+
+function reportHoursStatus(x){
+  switch(x.hoursStatus){
+    case 'met':       return { label:'Target met', color:REPORT_COLORS.good, fill:REPORT_COLORS.goodFill };
+    case 'on_track':  return { label:'On track', color:REPORT_COLORS.good, fill:REPORT_COLORS.goodFill };
+    case 'short':     return { label:`Short by ${fmtHours(x.shortBy)} hrs`, color:REPORT_COLORS.bad, fill:REPORT_COLORS.bad };
+    case 'behind':    return { label:'Behind pace', color:REPORT_COLORS.bad, fill:REPORT_COLORS.bad };
+    case 'upcoming':  return { label:'Upcoming', color:REPORT_COLORS.neutral, fill:REPORT_COLORS.neutralFill };
+    default:          return { label:'No target set', color:REPORT_COLORS.neutral, fill:REPORT_COLORS.neutralFill };
+  }
+}
+
+function renderTeacherReportHtml(r){
+  const e = escapeHtml, t = r.totals;
+  const obs = reportObservations(r);
+  const pctText = v => v === null ? '—' : `${Math.round(v)}%`;
+  const hoursPctAll = t.plannedHours > 0 ? t.actualOnTargets / t.plannedHours * 100 : null;
+  const prevDelta = (r.prev && r.prev.attendanceRate !== null && t.attendanceRate !== null)
+    ? Math.round(t.attendanceRate) - Math.round(r.prev.attendanceRate) : null;
+
+  const kpis = [
+    { l:'Sessions held', v:t.sessions, f:`in ${t.classesWithSessions} ${t.classesWithSessions === 1 ? 'class' : 'classes'}` },
+    { l:'Hours delivered', v:fmtHours(t.actualHours), f: t.plannedHours > 0 ? `${fmtHours(t.actualOnTargets)} of ${fmtHours(t.plannedHours)} hrs planned (${pctText(hoursPctAll)})` : 'no hours target set' },
+    { l:'Attendance rate', v:pctText(t.attendanceRate), f: prevDelta === null ? `${t.physical + t.online} attended` : `${prevDelta >= 0 ? '+' : ''}${prevDelta} pts vs ${e(r.prev.label)}` },
+    { l:'Absences', v:t.absent, f:`${t.physical + t.online} attended, ${t.absent} absent` },
+    { l:'New admissions', v:r.admissions.length, f:'joined your classes' },
+    { l:'Start time vs schedule', v: t.measured ? (Math.abs(t.avgStartDiff) < 1 ? 'On time' : `${fmtSigned(t.avgStartDiff)} min`) : '—',
+      f: t.measured ? `${t.late} late of ${t.measured} measured` : 'no scheduled times to compare' }
+  ];
+
+  const hoursRows = r.rows.map(x=>{
+    const st = reportHoursStatus(x);
+    const width = x.hoursPct === null ? 0 : Math.min(100, x.hoursPct);
+    return `<tr>
+      <td>${e(x.name)}${x.isOverride ? ' *' : ''}</td>
+      <td>${e(x.grade || '—')}</td>
+      <td class="num">${x.planned > 0 ? fmtHours(x.planned) : '—'}</td>
+      <td class="num">${fmtHours(x.actual)}</td>
+      <td style="width:26%;"><div class="rp-bar"><i style="width:${width}%; background:${st.fill};"></i></div></td>
+      <td class="num">${x.hoursPct === null ? '—' : Math.round(x.hoursPct) + '%'}</td>
+      <td style="color:${st.color}; font-weight:700;">${e(st.label)}</td>
+    </tr>`;
+  }).join('');
+  const hoursTotal = `<tr class="rp-total"><td colspan="2">Total (classes with a target)</td>
+      <td class="num">${t.plannedHours > 0 ? fmtHours(t.plannedHours) : '—'}</td><td class="num">${fmtHours(t.actualOnTargets)}</td>
+      <td></td><td class="num">${hoursPctAll === null ? '—' : Math.round(hoursPctAll) + '%'}</td><td></td></tr>`;
+
+  const attRows = r.rows.filter(x => x.sessions > 0).map(x=>`<tr>
+      <td>${e(x.name)}</td><td class="num">${x.sessions}</td><td class="num">${x.physical}</td><td class="num">${x.online}</td>
+      <td class="num" style="font-weight:700;">${x.absent}</td>
+      <td class="num" style="font-weight:700; color:${x.attendanceRate !== null && Math.round(x.attendanceRate) < 70 ? REPORT_COLORS.bad : (x.attendanceRate !== null && Math.round(x.attendanceRate) >= 90 ? REPORT_COLORS.good : '#16233F')};">${pctText(x.attendanceRate)}</td>
+    </tr>`).join('');
+  const attTotal = `<tr class="rp-total"><td>Total</td><td class="num">${t.sessions}</td><td class="num">${t.physical}</td><td class="num">${t.online}</td><td class="num">${t.absent}</td><td class="num">${pctText(t.attendanceRate)}</td></tr>`;
+
+  const lateShown = r.lateSessions.slice(0, 12);
+  const lateTable = r.lateSessions.length ? `
+    <table class="rp-table" style="margin-top:8px;">
+      <thead><tr><th>Date</th><th>Class</th><th class="num">Scheduled</th><th class="num">Started</th><th class="num">Late by</th></tr></thead>
+      <tbody>${lateShown.map(x=>`<tr><td>${e(fmtShortDate(x.date))}</td><td>${e(x.className)}</td><td class="num">${e(x.expected)}</td><td class="num">${e(x.actual)}</td><td class="num" style="color:${REPORT_COLORS.bad}; font-weight:700;">${x.minutes} min</td></tr>`).join('')}</tbody>
+    </table>${r.lateSessions.length > lateShown.length ? `<div class="rp-small">and ${r.lateSessions.length - lateShown.length} more late starts</div>` : ''}` : '';
+
+  const punctSummary = t.measured
+    ? `${plural(t.measured, 'session')} had a scheduled start time. ${t.late === 0 ? 'All started on time or early.' : `${t.late} started more than ${REPORT_LATE_MIN} minutes late.`} ${t.over > 0 ? `${plural(t.over, 'session')} ran more than ${REPORT_LATE_MIN} minutes past the scheduled end.` : ''}`
+    : 'No sessions this month had a scheduled start time on the calendar, so punctuality could not be measured.';
+
+  const admShown = r.admissions.slice(0, 15);
+  const admBlock = r.admissions.length
+    ? `<table class="rp-table"><thead><tr><th>Date</th><th>Student</th><th>Class</th></tr></thead><tbody>${admShown.map(a=>`<tr><td>${e(fmtShortDate(a.date))}</td><td>${e(a.name)}</td><td>${e(a.className)}</td></tr>`).join('')}</tbody></table>${r.admissions.length > admShown.length ? `<div class="rp-small">and ${r.admissions.length - admShown.length} more</div>` : ''}`
+    : '<div class="rp-small">No new admissions to your classes this month.</div>';
+
+  const today = new Date();
+  const preparedOn = `${today.getDate()} ${MONTH_ABBR[today.getMonth()]} ${today.getFullYear()}`;
+  const classList = r.rows.length ? listNames(r.rows.map(x => x.name), 6) : '—';
+
+  if(!r.hasData){
+    return `<div class="rp-head"><div class="rp-brand"><img src="logo.png" alt=""><div><div class="org">Eminent Edification</div><div class="sub">Monthly Teacher Report</div></div></div>
+      <div class="rp-title"><div class="t">${e(r.teacher.name)}</div><div class="m">${e(r.monthLabel)}</div></div></div>
+      <div class="rp-sec"><div class="rp-small" style="font-size:13px;">${e(obs.notes[0] || 'No sessions were logged.')}</div></div>`;
+  }
+
+  return `
+  <div class="rp-head">
+    <div class="rp-brand"><img src="logo.png" alt=""><div><div class="org">Eminent Edification</div><div class="sub">Monthly Teacher Report</div></div></div>
+    <div class="rp-title"><div class="t">${e(r.teacher.name)}</div><div class="m">${e(r.monthLabel)}</div></div>
+  </div>
+  <div class="rp-meta"><span>Classes: <b>${e(classList)}</b></span><span>Prepared ${e(preparedOn)}</span></div>
+
+  <div class="rp-comments" id="rpCommentsBlock">
+    <div class="rp-h">Comments</div>
+    <textarea id="rpCommentsInput" class="rp-comments-input" rows="4" placeholder="Optional. Write your own comments here, or use “Draft comments with AI”. Whatever is in this box prints on the report."></textarea>
+    <div id="rpCommentsPrint" class="rp-comments-print"></div>
+  </div>
+
+  <div class="rp-kpis">${kpis.map(k=>`<div class="rp-kpi"><div class="l">${e(k.l)}</div><div class="v">${e(k.v)}</div><div class="f">${k.f}</div></div>`).join('')}</div>
+
+  <div class="rp-two">
+    <div class="rp-box good"><h4>What went well</h4><ul>${obs.positives.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>
+    <div class="rp-box focus"><h4>Where to focus next month</h4><ul>${obs.improvements.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>
+  </div>
+
+  <div class="rp-sec"><div class="rp-h">1. Hours: target vs actual</div>
+    <table class="rp-table"><thead><tr><th>Class</th><th>Grade</th><th class="num">Target (hrs)</th><th class="num">Actual (hrs)</th><th>Progress</th><th class="num">%</th><th>Status</th></tr></thead>
+    <tbody>${hoursRows}${hoursTotal}</tbody></table></div>
+
+  <div class="rp-sec"><div class="rp-h">2. Attendance and absences</div>
+    <table class="rp-table"><thead><tr><th>Class</th><th class="num">Sessions</th><th class="num">Physical</th><th class="num">Online</th><th class="num">Absent</th><th class="num">Attendance</th></tr></thead>
+    <tbody>${attRows}${attTotal}</tbody></table></div>
+
+  <div class="rp-sec"><div class="rp-h">3. Punctuality</div>
+    <div class="rp-small" style="font-size:12px;">${e(punctSummary)}</div>${lateTable}</div>
+
+  <div class="rp-sec"><div class="rp-h">4. New admissions</div>${admBlock}</div>
+
+  ${obs.notes.length ? `<div class="rp-notes"><b>Notes</b><ul>${obs.notes.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>` : ''}
+  <div class="rp-foot">Eminent Edification · Figures are taken from the session, admissions and planned-hours records in The Register.</div>`;
+}
+
+// ---------- Teacher list, preview window, PDF and AI draft ----------
+function renderTeacherReportList(){
+  const wrap = document.getElementById('teacherReportList');
+  const monthInput = document.getElementById('tr_month');
+  if(!monthInput.value) monthInput.value = localMonthString(-1);   // default: last month, the one you report on
+  const ym = monthInput.value;
+  if(!teachers.length){ wrap.innerHTML = '<div class="empty">Add teachers and classes first.</div>'; return; }
+
+  const rows = [...teachers].sort((a,b) => a.name.localeCompare(b.name)).map(t=>{
+    const r = buildTeacherMonthReport(t.id, ym);
+    const tt = r.totals;
+    const hours = tt.plannedHours > 0 ? `${fmtHours(tt.actualOnTargets)} / ${fmtHours(tt.plannedHours)}` : (tt.actualHours > 0 ? fmtHours(tt.actualHours) : '—');
+    return `<tr>
+      <td class="txt">${escapeHtml(t.name)}</td>
+      <td>${tt.sessions || '—'}</td>
+      <td>${r.hasData ? hours : '—'}</td>
+      <td>${r.hasData && tt.attendanceRate !== null ? Math.round(tt.attendanceRate) + '%' : '—'}</td>
+      <td>${r.hasData ? tt.absent : '—'}</td>
+      <td>${r.hasData ? r.admissions.length : '—'}</td>
+      <td>${r.hasData && tt.measured ? `${tt.late} / ${tt.measured}` : '—'}</td>
+      <td><button class="ghost" ${r.hasData ? '' : 'disabled'} onclick="openTeacherReport('${t.id}')">${r.hasData ? 'Open report' : 'No sessions'}</button></td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<table><thead><tr><th>Teacher</th><th>Sessions</th><th>Hours (done / planned)</th><th>Attendance</th><th>Absences</th><th>New admissions</th><th>Late starts</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function setReportStatus(html){ document.getElementById('rpStatus').innerHTML = html; }
+const REPORT_DEFAULT_HINT = 'In the print window that opens, set Destination to “Save as PDF” and turn off “Headers and footers”.';
+
+function openTeacherReport(teacherId){
+  const teacher = teachers.find(t => t.id === teacherId);
+  if(!teacher) return;
+  const ym = document.getElementById('tr_month').value || localMonthString(-1);
+  const data = buildTeacherMonthReport(teacherId, ym);
+  currentReport = { teacher, ym, data, syncComments: null };
+
+  const paper = document.getElementById('rpPaper');
+  paper.innerHTML = renderTeacherReportHtml(data);
+
+  const input = document.getElementById('rpCommentsInput');
+  const block = document.getElementById('rpCommentsBlock');
+  const mirror = document.getElementById('rpCommentsPrint');
+  const key = `${teacherId}|${ym}`;
+  if(input && block && mirror){
+    // The box is what you edit on screen; its text is mirrored into a plain
+    // block that is what actually prints (and is hidden when empty).
+    const sync = () => {
+      reportComments[key] = input.value;
+      mirror.textContent = input.value;
+      block.classList.toggle('has-text', !!input.value.trim());
+    };
+    input.value = reportComments[key] || '';
+    input.addEventListener('input', sync);
+    currentReport.syncComments = sync;
+    sync();
+  }
+
+  document.getElementById('rpAiBtn').style.display = data.hasData ? '' : 'none';
+  document.getElementById('rpPrintBtn').style.display = '';
+  setReportStatus(REPORT_DEFAULT_HINT);
+  document.body.classList.add('printing-report');
+  const overlay = document.getElementById('reportOverlay');
+  overlay.style.display = 'block';
+  overlay.scrollTop = 0;
+}
+window.openTeacherReport = openTeacherReport;
+
+function closeTeacherReport(){
+  document.getElementById('reportOverlay').style.display = 'none';
+  document.body.classList.remove('printing-report');
+  currentReport = null;
+}
+
+// Chrome suggests the page title as the PDF file name, so name it properly.
+function printCurrentReport(){
+  if(!currentReport) return;
+  reportSavedTitle = document.title;
+  document.title = `${currentReport.teacher.name} - ${currentReport.data.monthLabel} - Teacher Report`;
+  window.print();
+}
+
+function reportAiErrorHtml(body){
+  const known = body && INSIGHT_ERRORS[body.error];
+  const msg = known || 'The AI draft could not be created. You can still write your own comments in the box.';
+  const detail = body && body.detail ? ` <span style="font-family:var(--font-mono);">(${escapeHtml(body.detail)})</span>` : '';
+  return `${msg}${detail}`;
+}
+
+// What the AI is allowed to see: the computed figures and the same strengths
+// and focus areas printed in the report. No session notes, no student names.
+function buildReportFacts(r){
+  const obs = reportObservations(r), t = r.totals, round1 = n => Math.round(n * 10) / 10;
+  return {
+    teacher: r.teacher.name,
+    month: r.monthLabel,
+    monthStatus: r.status,
+    sessions: t.sessions,
+    hours: { planned: round1(t.plannedHours), delivered: round1(t.actualHours),
+      byClass: r.rows.map(x => ({ class: x.name, planned: round1(x.planned), delivered: round1(x.actual), status: x.hoursStatus })) },
+    attendance: { ratePercent: t.attendanceRate === null ? null : Math.round(t.attendanceRate), attended: t.physical + t.online, absent: t.absent,
+      byClass: r.rows.filter(x => x.sessions > 0).map(x => ({ class: x.name, ratePercent: x.attendanceRate === null ? null : Math.round(x.attendanceRate), absent: x.absent })) },
+    punctuality: { measuredSessions: t.measured, lateSessions: t.late, ranOverSessions: t.over,
+      averageStartMinutesVsSchedule: t.avgStartDiff === null ? null : Math.round(t.avgStartDiff) },
+    newAdmissions: r.admissions.length,
+    previousMonth: r.prev ? { month: r.prev.label, attendanceRatePercent: r.prev.attendanceRate === null ? null : Math.round(r.prev.attendanceRate) } : null,
+    strengths: obs.positives,
+    focusAreas: obs.improvements
+  };
+}
+
+async function draftReportComments(){
+  const rep = currentReport;
+  if(!rep || !requireBackend()) return;
+  const input = document.getElementById('rpCommentsInput');
+  if(input.value.trim() && !confirm('Replace the comments you have already written with an AI draft?')) return;
+  const btn = document.getElementById('rpAiBtn');
+  btn.disabled = true; btn.textContent = 'Drafting…';
+  setReportStatus('Asking the AI to draft a short summary…');
+  try{
+    const res = await fetch(`${apiBase()}/api/reports/teacher-summary`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ facts: buildReportFacts(rep.data) })
+    });
+    if(handleAuthFailure(res.status)) return;
+    const body = await res.json().catch(() => null);
+    if(currentReport !== rep) return;               // report was closed while waiting
+    if(!res.ok || !body || typeof body.text !== 'string'){
+      setReportStatus(reportAiErrorHtml(body));
+      return;
+    }
+    input.value = body.text;
+    rep.syncComments && rep.syncComments();
+    setReportStatus('AI draft added. It is only a draft: please read it, correct anything that is not right, or delete it and write your own.');
+  }catch(err){
+    console.error(err);
+    if(currentReport === rep) setReportStatus('Could not reach the server. You can still write your own comments in the box.');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Draft comments with AI';
+  }
+}
+
+document.getElementById('tr_month').addEventListener('change', renderTeacherReportList);
+document.getElementById('tr_lastMonthBtn').addEventListener('click', () => { document.getElementById('tr_month').value = localMonthString(-1); renderTeacherReportList(); });
+document.getElementById('tr_thisMonthBtn').addEventListener('click', () => { document.getElementById('tr_month').value = localMonthString(0); renderTeacherReportList(); });
+document.getElementById('rpPrintBtn').addEventListener('click', printCurrentReport);
+document.getElementById('rpAiBtn').addEventListener('click', draftReportComments);
+document.getElementById('rpCloseBtn').addEventListener('click', closeTeacherReport);
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && currentReport) closeTeacherReport(); });
+window.addEventListener('afterprint', () => { if(reportSavedTitle !== null){ document.title = reportSavedTitle; reportSavedTitle = null; } });
+
 // ---------- AI Insights ----------
+// What to tell the person for each reason the server can report. The
+// "Admin fix" part is only for whoever manages the server settings.
+const INSIGHT_ERRORS = {
+  no_api_key:      'This server has no Anthropic API key. <i>Admin fix:</i> add ANTHROPIC_API_KEY in Render (key from console.anthropic.com), then try again.',
+  auth:            'Anthropic did not accept this server\'s API key. It may be wrong, revoked or expired. <i>Admin fix:</i> create a new key at console.anthropic.com and update ANTHROPIC_API_KEY in Render.',
+  credit_or_limit: 'Anthropic says the account is out of credit or has reached a spending limit. <i>Admin fix:</i> check Plans &amp; Billing at console.anthropic.com.',
+  model_not_found: 'Anthropic does not recognise the AI model this server is set to use. <i>Admin fix:</i> set INSIGHTS_MODEL in Render to a current Claude model name.',
+  rate_limited:    'Too many requests to Anthropic right now. Please wait a minute and try again.',
+  overloaded:      'Anthropic is busy right now. Please try again in a minute.',
+  bad_output:      'The AI replied, but not in a form the dashboard could read. Please try again.',
+  timeout:         'The AI took too long to answer. Please try again.',
+  network:         'The server could not reach Anthropic. Please try again in a moment.',
+  api_error:       'Anthropic returned an error.'
+};
+
+function insightsErrorHtml(body){
+  const known = body && INSIGHT_ERRORS[body.error];
+  const message = known || 'The server could not generate insights. Please try again in a moment.';
+  const detail = body && body.detail
+    ? `<div style="margin-top:8px; font-size:11.5px; color:var(--ink-soft); font-family:var(--font-mono);">Details: ${escapeHtml(body.detail)}${body.requestId ? ` (request ${escapeHtml(body.requestId)})` : ''}</div>`
+    : '';
+  return `<div class="empty">${message}${detail}</div>`;
+}
+
 document.getElementById('generateAiBtn').addEventListener('click', async ()=>{
   const btn = document.getElementById('generateAiBtn');
   const out = document.getElementById('aiOutput');
@@ -913,19 +3060,21 @@ document.getElementById('generateAiBtn').addEventListener('click', async ()=>{
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify(summary)
     });
-    if(res.status === 500){
-      const body = await res.json().catch(()=>({}));
-      if(body.error === 'no_api_key'){
-        out.innerHTML = '<div class="empty">Your server doesn\'t have an Anthropic API key set yet. Add ANTHROPIC_API_KEY to its environment variables on Render (get one at console.anthropic.com), then try again.</div>';
-        return;
-      }
+    if(handleAuthFailure(res.status)) return; // signed out: back to the login page
+    const body = await res.json().catch(()=>null);
+    if(!res.ok){
+      out.innerHTML = insightsErrorHtml(body);
+      return;
     }
-    if(!res.ok) throw new Error('bad_response');
-    const { items } = await res.json();
-    out.innerHTML = `<div class="ai-box">${items.map(it=>`<div class="ai-item"><span class="tag">${it.tag||'GENERAL'}</span>${it.text}</div>`).join('')}</div>`;
+    const items = body && Array.isArray(body.items) ? body.items : [];
+    if(!items.length){
+      out.innerHTML = '<div class="empty">The AI had nothing to suggest this time. Please try again.</div>';
+      return;
+    }
+    out.innerHTML = `<div class="ai-box">${items.map(it=>`<div class="ai-item"><span class="tag">${escapeHtml(it.tag||'GENERAL')}</span>${escapeHtml(it.text)}</div>`).join('')}</div>`;
   }catch(err){
     console.error(err);
-    out.innerHTML = '<div class="empty">Could not generate insights right now. Please try again in a moment.</div>';
+    out.innerHTML = '<div class="empty">Could not reach the server. Check your connection and try again.</div>';
   }finally{
     btn.disabled = false; btn.textContent = 'Generate insights';
   }
@@ -959,6 +3108,12 @@ function buildDataSummary(){
         v.prepend(banner);
       }
     });
+  }else{
+    await loadCurrentUser();
+    await loadOrgSettings();
+    if(currentUser && currentUser.role === 'admin'){
+      users = await loadUsers();
+    }
   }
   renderAll();
 })();

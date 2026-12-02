@@ -16,6 +16,22 @@ const { google } = require('googleapis');
 
 const STATUSES = ['new', 'no_answer', 'call_back', 'enrolled', 'not_interested'];
 
+// Starting subject list for the call desk. Admins can change it from the page
+// (stored in the `settings` collection), or set SUBJECTS="Maths,Science,..." on the server.
+const DEFAULT_SUBJECTS = (process.env.SUBJECTS ||
+  'Mathematics,Science,English,Sinhala,Tamil,ICT,History,Commerce,Combined Maths,Physics,Chemistry,Biology,Accounting,Economics')
+  .split(',').map(s => s.trim()).filter(Boolean);
+
+function cleanSubjects(list) {
+  if (!Array.isArray(list)) return null;
+  const out = [];
+  for (const v of list) {
+    const t = String(v || '').trim().slice(0, 60);
+    if (t && !out.some(o => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  }
+  return out.slice(0, 60);
+}
+
 function sha(s) {
   return crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 }
@@ -97,7 +113,9 @@ function rowKey(obj, headers, cols) {
   return sha(vals.join('|').trim().toLowerCase());
 }
 
-module.exports = function mountEnrolments(app, getDb) {
+module.exports = function mountEnrolments(app, getDb, opts = {}) {
+  const auth = opts.auth || ((req, res, next) => next());
+  const adminAuth = opts.adminAuth || auth;
   const state = { lastSyncAt: null, lastError: null, configured: false, columns: null, headers: [] };
   let syncing = null;
 
@@ -154,12 +172,13 @@ module.exports = function mountEnrolments(app, getDb) {
     return syncing;
   }
 
-  // Optional PIN gate for everything below.
-  function requirePin(req, res, next) {
+  // Login (when the app has one) plus an optional PIN gate for everything below.
+  function checkPin(req, res, next) {
     const pin = process.env.COORDINATOR_PIN;
     if (!pin || req.get('x-coordinator-pin') === pin) return next();
     res.status(401).json({ error: 'pin_required' });
   }
+  const requirePin = [auth, checkPin];
 
   const strip = ({ _id, key, ...rest }) => rest;
 
@@ -182,6 +201,44 @@ module.exports = function mountEnrolments(app, getDb) {
     res.json({ ok: !state.lastError, lastSyncAt: state.lastSyncAt, lastError: state.lastError, configured: state.configured });
   });
 
+  // Subject list shown as buttons on every lead.
+  app.get('/api/lead-subjects', requirePin, async (req, res) => {
+    try {
+      const doc = await getDb().collection('settings').findOne({ _id: 'leadSubjects' });
+      res.json({ subjects: (doc && doc.subjects) || DEFAULT_SUBJECTS });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'load_failed' });
+    }
+  });
+
+  app.put('/api/lead-subjects', adminAuth, checkPin, async (req, res) => {
+    try {
+      const subjects = cleanSubjects(req.body && req.body.subjects);
+      if (!subjects || !subjects.length) return res.status(400).json({ error: 'bad_subjects' });
+      await getDb().collection('settings').updateOne({ _id: 'leadSubjects' }, { $set: { subjects } }, { upsert: true });
+      res.json({ subjects });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'save_failed' });
+    }
+  });
+
+  // Save the subjects a student needs (replaces the lead's selection).
+  app.post('/api/leads/:id/subjects', requirePin, async (req, res) => {
+    try {
+      const subjects = cleanSubjects(req.body && req.body.subjects);
+      if (!subjects) return res.status(400).json({ error: 'bad_subjects' });
+      const leads = getDb().collection('leads');
+      const r = await leads.updateOne({ id: req.params.id }, { $set: { subjects, updatedAt: new Date() } });
+      if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
+      res.json(strip(await leads.findOne({ id: req.params.id })));
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'save_failed' });
+    }
+  });
+
   // Log a call / change status / edit notes.
   app.post('/api/leads/:id/call', requirePin, async (req, res) => {
     try {
@@ -192,11 +249,13 @@ module.exports = function mountEnrolments(app, getDb) {
       if (status) update.$set.status = status;
       if (status === 'enrolled') update.$set.enrolledAt = now;
       if (typeof req.body.notes === 'string') update.$set.notes = req.body.notes;
+      const leads = getDb().collection('leads');
       if (status || note) {
-        update.$push = { callLog: { at: now, status: status || null, note: note || '', by: by || '' } };
+        const current = await leads.findOne({ id: req.params.id });
+        const subjects = (current && current.subjects) || [];
+        update.$push = { callLog: { at: now, status: status || null, note: note || '', by: by || '', subjects } };
         update.$set.lastCalledAt = now;
       }
-      const leads = getDb().collection('leads');
       const r = await leads.updateOne({ id: req.params.id }, update);
       if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
       res.json(strip(await leads.findOne({ id: req.params.id })));
@@ -207,16 +266,18 @@ module.exports = function mountEnrolments(app, getDb) {
   });
 
   // CSV export of every lead with its call outcome.
-  app.get('/api/leads/export.csv', async (req, res) => {
+  app.get('/api/leads/export.csv', auth, async (req, res) => {
     const pin = process.env.COORDINATOR_PIN;
     if (pin && req.query.pin !== pin) return res.status(401).send('PIN required');
     const items = await getDb().collection('leads').find({}).sort({ sheetRow: 1 }).toArray();
     const headers = state.headers.length ? state.headers : [...new Set(items.flatMap(i => Object.keys(i.data || {})))];
-    const cols = [...headers, 'Call status', 'Notes', 'Last called', 'Calls made'];
+    const cols = [...headers, 'Call status', 'Subjects selected', 'Call notes', 'Last called', 'Calls made'];
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [cols.map(esc).join(',')].concat(items.map(i => [
       ...headers.map(h => (i.data || {})[h]),
-      i.status, i.notes, i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', (i.callLog || []).length
+      i.status, (i.subjects || []).join(', '),
+      [i.notes, ...(i.callLog || []).map(c => c.note)].filter(Boolean).join(' | '),
+      i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', (i.callLog || []).length
     ].map(esc).join(',')));
     res.set('Content-Type', 'text/csv');
     res.set('Content-Disposition', 'attachment; filename="enrolment-calls.csv"');

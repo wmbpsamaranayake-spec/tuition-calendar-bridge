@@ -16,7 +16,7 @@ and records the outcome: *No answer*, *Call back*, *Enrolled* or *Not interested
 - **Subjects needed**: each registration has subject buttons. Tapping one saves straight away; "Other subject" adds a one-off subject for that student. Every logged call records the subjects selected at that moment, and the CSV export has a *Subjects selected* column. Admins can change the button list with **Edit subject list** (or set `SUBJECTS="Maths,Science,…"` on the server for the starting list).
 - The page refreshes every 20 s. New registrations trigger a sound, a red banner, a browser notification (after tapping **Turn on alerts**) and a count in the tab title.
 - Call status and notes are stored in MongoDB (`leads` collection), **not** in the sheet, so editing or re-sorting the sheet never loses the coordinator's work. **⬇ CSV** exports the sheet columns with the call outcomes.
-- Each row is identified by its `Timestamp` + phone column (Google Forms add `Timestamp` automatically). Override with `SHEET_KEY_COLUMNS`.
+- Each row is identified by its `Timestamp` + phone column (Google Forms add `Timestamp` automatically). Phone numbers are compared by their last 9 digits, so re-formatting a number in the sheet (`0771234567` → `+94 77 123 4567`) does not create a duplicate; any duplicates that already exist are merged on the next sync, keeping all call history, notes and subjects. Override the identifying columns with `SHEET_KEY_COLUMNS`.
 - Student name, parent name and phone columns are auto-detected from header names (`Student Name`, `Parent`, `WhatsApp`/`Mobile`/`Phone`/`Contact`). Override with `SHEET_NAME_COLUMN` / `SHEET_PHONE_COLUMN` if needed.
 
 ### Connect the sheet (choose one)

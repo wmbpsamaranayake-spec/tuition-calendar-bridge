@@ -109,12 +109,59 @@ function detectColumns(headers) {
   };
 }
 
+// Compare phone numbers by their last 9 digits, so re-formatting a number
+// (0771234567 / 077 123 4567 / +94 77 123 4567) doesn't create a new student.
+function normPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  return d.length >= 9 ? d.slice(-9) : d;
+}
+
 function rowKey(obj, headers, cols) {
   const keyCols = process.env.SHEET_KEY_COLUMNS
     ? process.env.SHEET_KEY_COLUMNS.split(',').map(s => s.trim()).filter(Boolean)
     : [cols.timestamp, cols.phone].filter(Boolean);
-  const vals = keyCols.length ? keyCols.map(c => obj[c] || '') : headers.map(h => obj[h] || '');
-  return sha(vals.join('|').trim().toLowerCase());
+  const val = c => (c === cols.phone ? normPhone(obj[c]) : String(obj[c] || '').trim().toLowerCase());
+  const vals = keyCols.length ? keyCols.map(val) : headers.map(val);
+  return 'v2:' + sha(vals.join('|'));
+}
+
+// How much coordinator work a lead holds — the busiest copy survives a merge.
+const activity = l =>
+  (l.callLog || []).length * 10 + (l.status && l.status !== 'new' ? 5 : 0) + (l.subjects || []).length;
+
+// Re-key stored leads with the current rule and merge any that now collide
+// (e.g. the same registration saved twice before and after fixing a phone number).
+async function mergeDuplicates(leads, headers, cols) {
+  const all = await leads.find({}).toArray();
+  const groups = new Map();
+  for (const l of all) {
+    const k = rowKey(l.data || {}, headers, cols);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(l);
+  }
+  let merged = 0;
+  for (const [k, group] of groups) {
+    if (group.length === 1 && group[0].key === k) continue;
+    // Busiest copy wins; on a tie the oldest one (so no "new registration" alert fires).
+    group.sort((a, b) => activity(b) - activity(a) || new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
+    const keep = group[0];
+    const others = group.slice(1);
+    // Sheet details come from the copy that matches the sheet as it is now.
+    const fresh = group.find(l => l.key === k) || keep;
+    const callLog = group.flatMap(l => l.callLog || []).sort((a, b) => new Date(a.at) - new Date(b.at));
+    const subjects = [...new Set(group.flatMap(l => l.subjects || []))];
+    const notes = [...new Set(group.map(l => l.notes).filter(Boolean))].join(' | ');
+    const firstSeenAt = group.map(l => l.firstSeenAt).filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0];
+    if (others.length) await leads.deleteMany({ id: { $in: others.map(l => l.id) } });
+    await leads.updateOne({ id: keep.id }, { $set: {
+      key: k, data: fresh.data, sheetRow: fresh.sheetRow, name: fresh.name, parent: fresh.parent,
+      phone: fresh.phone, submittedAt: fresh.submittedAt, language: fresh.language,
+      callLog, subjects, notes, firstSeenAt: firstSeenAt || keep.firstSeenAt
+    } });
+    merged += others.length;
+  }
+  if (merged) console.log(`[enrolments] merged ${merged} duplicate registration(s)`);
+  return merged;
 }
 
 module.exports = function mountEnrolments(app, getDb, opts = {}) {
@@ -166,6 +213,8 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
           );
           if (res.upsertedCount) added++;
         }
+        const merged = await mergeDuplicates(leads, headers, cols);
+        added = Math.max(0, added - merged);
         state.lastSyncAt = new Date();
         state.lastError = null;
         if (added) console.log(`[enrolments] ${added} new registration(s) from sheet`);

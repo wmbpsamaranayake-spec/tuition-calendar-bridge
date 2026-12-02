@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const { MongoClient } = require('mongodb');
 const { google } = require('googleapis');
+const mountEnrolments = require('./enrolments');
 
 const app = express();
 app.use(cors());
@@ -25,6 +26,10 @@ function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+// ---------- Enrolment call desk (Google Sheet -> leads) ----------
+// Coordinator page: /app/calls.html
+const enrolments = mountEnrolments(app, () => db);
+
 // ---------- Home / status page ----------
 // ---------- Health check (for uptime monitors / CI) ----------
 app.get('/healthz', (req, res) => {
@@ -38,6 +43,7 @@ app.get('/', (req, res) => {
       <p>Status: <b>${isConnected ? 'Connected to Google Calendar ✅' : 'Not connected'}</b></p>
       <p><a href="/auth/google">${isConnected ? 'Reconnect' : 'Connect'} Google Calendar</a></p>
       <p style="margin-top:24px;"><a href="/app">Open the team dashboard →</a></p>
+      <p><a href="/app/calls.html">Open the enrolment call desk →</a></p>
     </body></html>
   `);
 });
@@ -202,6 +208,8 @@ async function start() {
     oauth2Client.setCredentials(tokenDoc.tokens);
     isConnected = true;
   }
+
+  enrolments.start();
 
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => console.log('Calendar bridge listening on port ' + PORT));

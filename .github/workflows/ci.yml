@@ -20,7 +20,7 @@ jobs:
         run: npm install
 
       - name: Syntax check server.js
-        run: node --check server.js
+        run: node --check server.js && node --check enrolments.js
 
       - name: package.json is valid JSON
         run: node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"

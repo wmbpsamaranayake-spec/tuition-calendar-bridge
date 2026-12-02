@@ -7,6 +7,7 @@ const session = require('express-session');
 const MongoStore = require('connect-mongo');
 const { MongoClient } = require('mongodb');
 const { google } = require('googleapis');
+const mountEnrolments = require('./enrolments');
 
 const app = express();
 app.set('trust proxy', 1); // Render sits behind a proxy — needed for secure cookies to work
@@ -142,6 +143,10 @@ function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+// ---------- Enrolment call desk (Google Sheet -> leads) ----------
+// Coordinator page: /app/calls.html
+const enrolments = mountEnrolments(app, () => db, { auth: requireAuth() });
+
 // ---------- Home / status page ----------
 // ---------- Health check (for uptime monitors / CI) ----------
 app.get('/healthz', (req, res) => {
@@ -155,6 +160,7 @@ app.get('/', (req, res) => {
       <p>Status: <b>${isConnected ? 'Connected to Google Calendar ✅' : 'Not connected'}</b></p>
       <p><a href="/auth/google">${isConnected ? 'Reconnect' : 'Connect'} Google Calendar</a></p>
       <p style="margin-top:24px;"><a href="/app">Open the team dashboard →</a></p>
+      <p><a href="/app/calls.html">Open the enrolment call desk →</a></p>
     </body></html>
   `);
 });
@@ -713,6 +719,8 @@ async function start() {
       console.warn('No users exist yet, and ADMIN_USERNAME/ADMIN_PASSWORD are not set — nobody will be able to log in until you set these env vars and redeploy.');
     }
   }
+
+  enrolments.start();
 
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => console.log('Calendar bridge listening on port ' + PORT));

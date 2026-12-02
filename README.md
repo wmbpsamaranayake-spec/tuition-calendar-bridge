@@ -50,6 +50,6 @@ Each device asks for the PIN once.
 | `SHEET_RANGE` | Tab name for option A |
 | `SHEET_POLL_SECONDS` | Sheet check interval, min 15, default 60 |
 | `SHEET_KEY_COLUMNS` | Comma-separated columns that identify a row |
-| `SHEET_NAME_COLUMN`, `SHEET_PHONE_COLUMN` | Override detected columns |
+| `SHEET_NAME_COLUMN`, `SHEET_PHONE_COLUMN`, `SHEET_LANGUAGE_COLUMN` | Override detected columns (language = the parent's preferred language for updates; found automatically from a heading containing "language") |
 | `COORDINATOR_PIN` | PIN for the call desk |
 | `SUBJECTS` | Starting subject buttons, comma-separated (admins can edit them in the page) |

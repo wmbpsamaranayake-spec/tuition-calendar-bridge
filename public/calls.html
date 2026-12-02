@@ -75,6 +75,8 @@
   .outcome button.sel{outline:2px solid var(--ink)}
   .whoami{font-size:13px;color:var(--ink-soft);display:inline-flex;align-items:center;gap:6px}
   .whoami b{color:var(--ink)}
+  .lang{font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;background:#E6EEF9;color:#1F4E8C;white-space:nowrap}
+  .lang.none{background:var(--muted-soft);color:var(--ink-soft);font-weight:400;font-style:italic}
   .lastcall{font-size:12px;color:var(--ink-soft);margin-top:3px}
   .subj-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:6px}
   .subj-head a{font-weight:400;color:var(--ink-soft);font-size:12px;cursor:pointer}
@@ -296,6 +298,7 @@ function card(l){
       <div class="who">
         <div class="name">${esc(l.name||l.parent||'(no name)')}${isUnseen?'<span class="unseen">NEW</span>':''}</div>
         <div class="meta">${sub}</div>
+        <div class="tags"><span class="lang ${l.language?'':'none'}" title="Language for updates">🗣 ${l.language?esc(l.language):'Not specified'}</span></div>
         ${l.lastCalledAt?`<div class="lastcall">Last call: ${fmt(l.lastCalledAt)}${l.lastCalledBy?' by <b>'+esc(l.lastCalledBy)+'</b>':''}</div>`:''}
         ${(l.subjects||[]).length?`<div class="tags">${l.subjects.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
       </div>

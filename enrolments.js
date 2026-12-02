@@ -22,6 +22,28 @@ const DEFAULT_SUBJECTS = (process.env.SUBJECTS ||
   'English Language,Literature,Math,Science,ICT,Commerce')
   .split(',').map(s => s.trim()).filter(Boolean);
 
+// WhatsApp thank-you message for interested parents. Admins edit it on the
+// call desk; placeholders: {parent} {student} {subjects} {caller}.
+// A line whose placeholder is empty for a student is left out.
+const DEFAULT_THANKYOU = `Dear {parent},
+
+Thank you for speaking with us today and for your interest in eMentors classes for {student}! 🙏
+📚 Subjects discussed: {subjects}
+
+🎁 *Refer a friend – you both benefit!*
+[Write the referral offer here, e.g. "When a friend joins and mentions {student}'s name, you both get 10% off next month's fee."]
+
+🔗 *Useful links*
+• Register: [registration link]
+• Class timetable: [timetable link]
+• Follow us: [Facebook / Instagram link]
+
+Please share this message with friends and family who may be interested. If you have any questions, just reply here – we're happy to help. 😊
+
+Warm regards,
+{caller}
+eMentors`;
+
 function cleanSubjects(list) {
   if (!Array.isArray(list)) return null;
   const out = [];
@@ -283,6 +305,47 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
     }
   });
 
+  // Thank-you message template.
+  app.get('/api/lead-message', requirePin, async (req, res) => {
+    try {
+      const doc = await getDb().collection('settings').findOne({ _id: 'thankYouMessage' });
+      res.json({ text: (doc && doc.text) || DEFAULT_THANKYOU, isDefault: !doc });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'load_failed' });
+    }
+  });
+
+  app.put('/api/lead-message', adminAuth, checkPin, async (req, res) => {
+    try {
+      const text = String((req.body && req.body.text) || '').slice(0, 4000);
+      if (!text.trim()) return res.status(400).json({ error: 'empty_message' });
+      await getDb().collection('settings').updateOne({ _id: 'thankYouMessage' }, { $set: { text } }, { upsert: true });
+      res.json({ text, isDefault: false });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'save_failed' });
+    }
+  });
+
+  // Record that the thank-you WhatsApp was opened for this parent.
+  app.post('/api/leads/:id/thanked', requirePin, async (req, res) => {
+    try {
+      const now = new Date();
+      const who = whoIs(req, req.body && req.body.by);
+      const leads = getDb().collection('leads');
+      const r = await leads.updateOne({ id: req.params.id }, {
+        $set: { thankYouSentAt: now, thankYouSentBy: who, updatedAt: now },
+        $push: { callLog: { at: now, status: null, note: 'Thank-you message sent on WhatsApp', by: who, kind: 'thankyou' } }
+      });
+      if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
+      res.json(strip(await leads.findOne({ id: req.params.id })));
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'save_failed' });
+    }
+  });
+
   // Save the subjects a student needs (replaces the lead's selection).
   app.post('/api/leads/:id/subjects', requirePin, async (req, res) => {
     try {
@@ -334,13 +397,13 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
     if (pin && req.query.pin !== pin) return res.status(401).send('PIN required');
     const items = await getDb().collection('leads').find({}).sort({ sheetRow: 1 }).toArray();
     const headers = state.headers.length ? state.headers : [...new Set(items.flatMap(i => Object.keys(i.data || {})))];
-    const cols = [...headers, 'Call status', 'Subjects selected', 'Call notes', 'Last called', 'Last called by', 'Calls made'];
+    const cols = [...headers, 'Call status', 'Subjects selected', 'Call notes', 'Last called', 'Last called by', 'Thank-you sent', 'Calls made'];
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [cols.map(esc).join(',')].concat(items.map(i => [
       ...headers.map(h => (i.data || {})[h]),
       i.status, (i.subjects || []).join(', '),
       [i.notes, ...(i.callLog || []).map(c => c.note)].filter(Boolean).join(' | '),
-      i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', i.lastCalledBy || '', (i.callLog || []).length
+      i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', i.lastCalledBy || '', i.thankYouSentAt ? new Date(i.thankYouSentAt).toISOString() : '', (i.callLog || []).length
     ].map(esc).join(',')));
     res.set('Content-Type', 'text/csv');
     res.set('Content-Disposition', 'attachment; filename="enrolment-calls.csv"');

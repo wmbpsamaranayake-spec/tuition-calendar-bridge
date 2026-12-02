@@ -182,6 +182,11 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
 
   const strip = ({ _id, key, ...rest }) => rest;
 
+  // Name of the logged-in staff member (from the app's login session).
+  // Falls back to the name typed on the page only when the app has no login.
+  const whoIs = (req, typed) =>
+    (req.session && (req.session.name || req.session.username)) || String(typed || '').slice(0, 60);
+
   app.get('/api/leads/status', requirePin, (req, res) => {
     res.json({ ...state, statuses: STATUSES, pinRequired: !!process.env.COORDINATOR_PIN });
   });
@@ -230,7 +235,9 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
       const subjects = cleanSubjects(req.body && req.body.subjects);
       if (!subjects) return res.status(400).json({ error: 'bad_subjects' });
       const leads = getDb().collection('leads');
-      const r = await leads.updateOne({ id: req.params.id }, { $set: { subjects, updatedAt: new Date() } });
+      const r = await leads.updateOne({ id: req.params.id }, {
+        $set: { subjects, updatedAt: new Date(), subjectsBy: whoIs(req, req.body.by) }
+      });
       if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
       res.json(strip(await leads.findOne({ id: req.params.id })));
     } catch (e) {
@@ -253,8 +260,10 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
       if (status || note) {
         const current = await leads.findOne({ id: req.params.id });
         const subjects = (current && current.subjects) || [];
-        update.$push = { callLog: { at: now, status: status || null, note: note || '', by: by || '', subjects } };
+        const who = whoIs(req, by);
+        update.$push = { callLog: { at: now, status: status || null, note: note || '', by: who, subjects } };
         update.$set.lastCalledAt = now;
+        update.$set.lastCalledBy = who;
       }
       const r = await leads.updateOne({ id: req.params.id }, update);
       if (!r.matchedCount) return res.status(404).json({ error: 'not_found' });
@@ -271,13 +280,13 @@ module.exports = function mountEnrolments(app, getDb, opts = {}) {
     if (pin && req.query.pin !== pin) return res.status(401).send('PIN required');
     const items = await getDb().collection('leads').find({}).sort({ sheetRow: 1 }).toArray();
     const headers = state.headers.length ? state.headers : [...new Set(items.flatMap(i => Object.keys(i.data || {})))];
-    const cols = [...headers, 'Call status', 'Subjects selected', 'Call notes', 'Last called', 'Calls made'];
+    const cols = [...headers, 'Call status', 'Subjects selected', 'Call notes', 'Last called', 'Last called by', 'Calls made'];
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [cols.map(esc).join(',')].concat(items.map(i => [
       ...headers.map(h => (i.data || {})[h]),
       i.status, (i.subjects || []).join(', '),
       [i.notes, ...(i.callLog || []).map(c => c.note)].filter(Boolean).join(' | '),
-      i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', (i.callLog || []).length
+      i.lastCalledAt ? new Date(i.lastCalledAt).toISOString() : '', i.lastCalledBy || '', (i.callLog || []).length
     ].map(esc).join(',')));
     res.set('Content-Type', 'text/csv');
     res.set('Content-Disposition', 'attachment; filename="enrolment-calls.csv"');
